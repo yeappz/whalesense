@@ -1,3 +1,4 @@
+// Yeapps code
 package com.whalesense;
 
 final class QuickWallSweep {
@@ -38,7 +39,7 @@ final class QuickWallSweep {
 
     private QuickWallSweep() { }
 
-    // Rows contain repeatable ranges at the origin, right, and bottom-right mic positions.
+    // Yeapps code: Rows contain repeatable ranges at the origin, right, and bottom-right mic positions.
     static Fit fit(double[][] rangesByPose) {
         if (rangesByPose == null || rangesByPose.length != STOPS) return null;
         for (double[] ranges : rangesByPose) {

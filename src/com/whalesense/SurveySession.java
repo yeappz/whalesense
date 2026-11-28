@@ -1,3 +1,4 @@
+// Yeapps code
 package com.whalesense;
 
 import java.util.Arrays;
@@ -75,7 +76,7 @@ final class SurveySession {
 
     private static String retryStatus(String reason) { return reason == null || reason.isEmpty() ? "Retry" : reason; }
 
-    // The label comes from a full model window. The measured level uses its final second.
+    // Yeapps code: The label comes from a full model window. The measured level uses its final second.
     boolean offerSound(String qualifiedLabel, double db, boolean clipped, long windowEndNanos) {
         if (mode != Mode.SOUND || !collecting) return false;
         received++;
@@ -98,7 +99,7 @@ final class SurveySession {
             status = "Match source";
             return false;
         }
-        // The one-second sample hop is fixed. Android block timestamps can jitter around that cadence.
+        // Yeapps code: The one-second sample hop is fixed. Android block timestamps can jitter around that cadence.
         if (pendingLabel != null && windowEndNanos - pendingTime < SOUND_MIN_HOP_NS) return false;
         usable++;
         boolean same = heard.equals(pendingLabel);
@@ -113,7 +114,7 @@ final class SurveySession {
         return false;
     }
 
-    // Echo values must be verified returns from separate bursts.
+    // Yeapps code: Echo values must be verified returns from separate bursts.
     boolean offerEcho(double metres, long measuredNanos) {
         if (mode != Mode.ECHO || !collecting) return false;
         received++;

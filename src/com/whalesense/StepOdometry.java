@@ -1,3 +1,4 @@
+// Yeapps code
 package com.whalesense;
 
 final class StepOdometry {
@@ -37,7 +38,7 @@ final class StepOdometry {
         stopCadence();
     }
 
-    // Vertical acceleration excludes gravity. Heading follows the expected direction of travel.
+    // Yeapps code: Vertical acceleration excludes gravity. Heading follows the expected direction of travel.
     boolean offer(long timeNanos, double verticalAcceleration, double relativeHeadingDegrees) {
         committed = 0;
         if (seen && timeNanos - lastSample <= 0) return false;

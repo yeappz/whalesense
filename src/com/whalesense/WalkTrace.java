@@ -1,3 +1,4 @@
+// Yeapps code
 package com.whalesense;
 
 import java.util.ArrayList;
@@ -213,7 +214,7 @@ final class WalkTrace {
         return revision != previous || latest != previousLatest;
     }
 
-    // Returns true when a reading has a position or enough evidence to be discarded.
+    // Yeapps code: Returns true when a reading has a position or enough evidence to be discarded.
     private boolean place(Reading item) {
         int end = 1;
         while (end < points && time[end] < item.time) end++;
@@ -314,7 +315,7 @@ final class WalkTrace {
         }
     }
 
-    // Bound range change by measured displacement. An ambiguous association provides no map point.
+    // Yeapps code: Bound range change by measured displacement. An ambiguous association provides no map point.
     private void confirm(MappingCapture a, MappingCapture b, MappingCapture c) {
         if (!separateBursts(a, b) || !separateBursts(b, c)) return;
         double ab = Math.hypot(a.x - b.x, a.y - b.y), bc = Math.hypot(b.x - c.x, b.y - c.y);
@@ -373,7 +374,7 @@ final class WalkTrace {
             }
             refreshLatest(captured, metres, px, py, mapping);
             if (previous.owner == owner && previous.mapping && !mapping) {
-                // A normal return now corroborates the original capture used for the fit.
+                // Yeapps code: A normal return now corroborates the original capture used for the fit.
                 placed.set(nearest, new Placed(previous.time, previous.metres, owner, previous.x, previous.y, false));
                 revision++;
             }

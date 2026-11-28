@@ -1,3 +1,4 @@
+<!-- Yeapps code -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#0C2333" android:pathData="M26,3H82Q105,3 105,26V82Q105,105 82,105H26Q3,105 3,82V26Q3,3 26,3Z" />
     <path android:fillColor="#64F1DB" android:pathData="M54,40C46,22 29,19 17,27C19,45 36,58 48,55C47,65 45,71 41,77C45,79 50,80 54,80C58,80 63,79 67,77C63,71 61,65 60,55C72,58 89,45 91,27C79,19 62,22 54,40Z" />

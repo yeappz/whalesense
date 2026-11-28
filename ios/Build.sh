@@ -1,4 +1,5 @@
 #!/bin/bash
+# Yeapps code
 set -eu
 cd "$(dirname "$0")"
 : "${J2OBJC_HOME:?Set J2OBJC_HOME to the extracted J2ObjC distribution}"

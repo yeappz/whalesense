@@ -1,3 +1,4 @@
+// Yeapps code
 package com.whalesense;
 
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ final class StationaryEchoes {
     private int next, captures;
     private long lastCapture;
 
-    // A finite trusted range has already passed the upstream repeat check.
+    // Yeapps code: A finite trusted range has already passed the upstream repeat check.
     boolean offer(double trustedRange, double[] candidateRanges, long stamp) {
         if (captures > 0 && stamp - lastCapture < BETWEEN_CAPTURES_NS) return false;
         int newest = next;
@@ -106,7 +107,7 @@ final class StationaryEchoes {
     }
 
     private Cluster confirm(double low, int newest, long stamp) {
-        // A fixed span and one vote per ping prevent chaining or duplicated peaks.
+        // Yeapps code: A fixed span and one vote per ping prevent chaining or duplicated peaks.
         double centre = low + CLUSTER_SPAN / 2;
         double sum = 0, minimum = Double.POSITIVE_INFINITY, maximum = Double.NEGATIVE_INFINITY;
         int votes = 0;

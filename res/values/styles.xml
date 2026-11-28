@@ -1,3 +1,4 @@
+<!-- Yeapps code -->
 <resources>
     <color name="window_background">#081420</color>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">

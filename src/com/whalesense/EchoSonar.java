@@ -1,3 +1,4 @@
+// Yeapps code
 package com.whalesense;
 
 import java.util.Arrays;
@@ -186,7 +187,7 @@ final class EchoSonar {
         double relativeReal = real[echo] * directReal + imaginary[echo] * directImaginary;
         double relativeImaginary = imaginary[echo] * directReal - real[echo] * directImaginary;
         double magnitude = Math.hypot(relativeReal, relativeImaginary);
-        // Use one common carrier reference. Matching at each peak alone removes its delay phase.
+        // Yeapps code: Use one common carrier reference. Matching at each peak alone removes its delay phase.
         double angle = -2 * Math.PI * CENTER_FREQUENCY * (echo - direct) / sampleRate;
         double echoReal = (relativeReal * Math.cos(angle) - relativeImaginary * Math.sin(angle)) / magnitude;
         double echoImaginary = (relativeReal * Math.sin(angle) + relativeImaginary * Math.cos(angle)) / magnitude;
@@ -272,7 +273,7 @@ final class EchoSonar {
         double c = ranges[oldest], elapsed = when - times[latest];
         double newerSpeed = (a - b) / (times[latest] - times[before]);
         double olderSpeed = (b - c) / (times[before] - times[oldest]);
-        // The recent median rejects isolated shifts. Extrapolate only with repeatable motion.
+        // Yeapps code: The recent median rejects isolated shifts. Extrapolate only with repeatable motion.
         if (elapsed <= 1 && Math.abs(a - b) >= .01 && Math.abs(b - c) >= .01
                 && newerSpeed * olderSpeed > 0 && Math.abs(newerSpeed) <= .30 && Math.abs(olderSpeed) <= .30
                 && Math.abs(newerSpeed - olderSpeed) <= .075) {
@@ -410,7 +411,7 @@ final class EchoSonar {
     }
 
     private void blankDirectWindow(int direct) {
-        // After subtracting the fitted pulse, mute the residual before any supported return can arrive.
+        // Yeapps code: After subtracting the fitted pulse, mute the residual before any supported return can arrive.
         int afterBlank = direct + firstEcho;
         int taper = Math.min(peakShoulder / 4, firstEcho);
         int zeroUntil = afterBlank - taper;
@@ -493,7 +494,7 @@ final class EchoSonar {
         if (peak < minimum * minimum || (at > 0 && peak <= power(at - 1)) || peak < power(at + 1)) return false;
         double energy = sampleEnergy[at + chirp.length] - sampleEnergy[at];
         if (energy <= 0 || peak < match * match * templateEnergy * energy) return false;
-        // A tone or a chirp lobe close to a larger peak does not give an independent arrival.
+        // Yeapps code: A tone or a chirp lobe close to a larger peak does not give an independent arrival.
         return peak > 1.7 * Math.min(power(Math.max(0, at - peakShoulder)), power(at + peakShoulder));
     }
 
@@ -538,7 +539,7 @@ final class EchoSonar {
         if (slowPower(peak) < .60 * weightSum * weightSum) return Double.NaN;
         int signedBin = peak < DOPPLER_BINS / 2 ? peak : peak - DOPPLER_BINS;
         double folded = signedBin / (DOPPLER_BINS * spacing);
-        // The coarse range slope selects the Doppler alias; the phase FFT refines it.
+        // Yeapps code: The coarse range slope selects the Doppler alias; the phase FFT refines it.
         double cycles = (expected - folded) * spacing;
         double alias = Math.rint(cycles);
         return Math.abs(cycles - alias) <= .35 ? folded + alias / spacing : Double.NaN;

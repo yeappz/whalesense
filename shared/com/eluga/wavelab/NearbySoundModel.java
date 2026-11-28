@@ -1,3 +1,4 @@
+// Yeapps code
 package com.eluga.wavelab;
 import android.content.Context;
 import ai.onnxruntime.*;
@@ -56,7 +57,7 @@ public final class NearbySoundModel implements LiveSoundIdentifier.Recognizer {
         this.scanTracking = scanTracking;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(context.getAssets().open("efficientat_labels.txt"), "UTF-8"))) { String line; while ((line = reader.readLine()) != null) labels.add(line); }
         if (labels.size() != 527) throw new IOException("Unexpected EfficientAT labels");
-        // Replace the cached model only after copying it.
+        // Yeapps code: Replace the cached model only after copying it.
         File model = new File(context.getNoBackupFilesDir(), "efficientat-d108d8d6.onnx");
         if (!model.isFile() || model.length() != MODEL_BYTES) {
             File temporary = File.createTempFile("efficientat-", ".tmp", model.getParentFile());
@@ -105,7 +106,7 @@ public final class NearbySoundModel implements LiveSoundIdentifier.Recognizer {
             for (int i = 0; i < values[0].length; i++) {
                 float value = values[0][i];
                 if (!Float.isFinite(value) || value < -1e-6f || value > 1.000001f) throw new IllegalStateException("Invalid sound score: " + value);
-                // Clamp rounding errors.
+                // Yeapps code: Clamp rounding errors.
                 values[0][i] = Math.max(0, Math.min(1, value));
             }
             return values[0];

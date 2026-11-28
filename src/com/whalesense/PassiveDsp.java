@@ -1,3 +1,4 @@
+// Yeapps code
 package com.whalesense;
 
 import java.util.Arrays;
@@ -39,7 +40,7 @@ public final class PassiveDsp {
             }
         }
 
-        // Process a copy. The original capture remains available to sonar and recording.
+        // Yeapps code: Process a copy. The original capture remains available to sonar and recording.
         public void process(short[] mono) {
             if (mono.length > mixed.length) throw new IllegalArgumentException("Window exceeds allocated size");
             Arrays.fill(mixed, 0, mono.length, 0);
@@ -89,7 +90,7 @@ public final class PassiveDsp {
                 for (int bin = 0; bin < noise.length; bin++) noise[bin] += power(real[bin], imaginary[bin]);
                 used++;
             }
-            // Limit subtraction at persistent narrow peaks to nearby broadband energy.
+            // Yeapps code: Limit subtraction at persistent narrow peaks to nearby broadband energy.
             for (int bin = 0; bin < noise.length; bin++) {
                 int a = Math.max(0, bin - 7), b = Math.min(noise.length - 1, bin + 7);
                 int c = Math.max(0, bin - 4), d = Math.min(noise.length - 1, bin + 4);
@@ -151,7 +152,7 @@ public final class PassiveDsp {
             for (int i = 0; i < half; i++) window[i] = .5 - .5 * Math.cos(2 * Math.PI * i / (half - 1));
         }
 
-        // A single calibrated pair measures a lateral angle. Its front/back mirror is unresolved.
+        // Yeapps code: A single calibrated pair measures a lateral angle. Its front/back mirror is unresolved.
         public Bearing estimate(short[] interleavedStereo) {
             if (interleavedStereo.length != 2 * frames) throw new IllegalArgumentException("Wrong stereo frame count");
             if (maxLag < 1.25 || maxLag >= half / 4.0 || !correlate(interleavedStereo, 0)) return null;
