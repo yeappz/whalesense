@@ -1,0 +1,44 @@
+name: WhaleSense
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  WhaleSense:
+    type: application
+    platform: iOS
+    sources:
+      - WhaleSense.m
+      - generated
+      - Assets.xcassets
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: WhaleSense
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations: {}
+        NSMicrophoneUsageDescription: Measure nearby echoes.
+        NSMotionUsageDescription: Draw your walking path.
+    settings:
+      base:
+        SDKROOT: iphoneos
+        CURRENT_PROJECT_VERSION: 14
+        MARKETING_VERSION: "1.13"
+        PRODUCT_BUNDLE_IDENTIFIER: com.whalesense
+        CLANG_ENABLE_OBJC_ARC: YES
+        HEADER_SEARCH_PATHS: ['$(inherited)', '$(SRCROOT)/generated', '$(J2OBJC_HOME)/include']
+        LIBRARY_SEARCH_PATHS: ['$(inherited)', '$(J2OBJC_HOME)/lib']
+        OTHER_LDFLAGS: ['$(inherited)', '-ljre_emul', '-lz', '-liconv', '-licucore']
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreMotion.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+schemes:
+  WhaleSense:
+    build:
+      targets:
+        WhaleSense: all
