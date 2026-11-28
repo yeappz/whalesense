@@ -1,3 +1,4 @@
+// Yeapps code
 package com.eluga.wavelab;
 
 public final class Spectrum {

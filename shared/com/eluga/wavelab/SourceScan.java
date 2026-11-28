@@ -1,3 +1,4 @@
+// Yeapps code
 package com.eluga.wavelab;
 
 public final class SourceScan {
@@ -39,7 +40,7 @@ public final class SourceScan {
         for (int i = 0; i < SITES; i++) {
             double dx = x - X[i], dy = y - Y[i], squared = dx * dx + dy * dy;
             if (squared < .0225) return Double.POSITIVE_INFINITY;
-            // Each site implies a source level. A good location gives similar levels.
+            // Yeapps code: Each site implies a source level. A good location gives similar levels.
             double level = db[i] + 10 * Math.log10(squared);
             sum += level;
             square += level * level;
@@ -68,7 +69,7 @@ public final class SourceScan {
         }
         if (best > 1.25) return rejected("Unsteady sound");
         double bearing = Math.atan2(bx, by), low = Math.hypot(bx, by), high = low, spread = 0;
-        // Include other positions that fit within the measurement margin.
+        // Yeapps code: Include other positions that fit within the measurement margin.
         for (double x = -SEARCH_LIMIT; x <= SEARCH_LIMIT; x += GRID_STEP) {
             for (double y = -SEARCH_LIMIT; y <= SEARCH_LIMIT; y += GRID_STEP) {
                 if (cost(x, y, db) > best + .50 + returnDrift / 4) continue;

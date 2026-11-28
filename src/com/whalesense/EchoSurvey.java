@@ -1,3 +1,4 @@
+// Yeapps code
 package com.whalesense;
 
 import java.util.ArrayList;
@@ -36,7 +37,7 @@ final class EchoSurvey {
 
     private EchoSurvey() { }
 
-    // Distances must describe the same reflector, with a return to the first measurement position.
+    // Yeapps code: Distances must describe the same reflector, with a return to the first measurement position.
     static Fit fit(double[] x, double[] y, double[] ranges) {
         int count = ranges.length;
         if (count < 5 || count != x.length || count != y.length) return null;
@@ -79,7 +80,7 @@ final class EchoSurvey {
         int required = Math.max(5, distinct - distinct / 5);
         if (distinct < required) return null;
 
-        // Each trial uses the median wall offset and must explain at least 80% of independent positions.
+        // Yeapps code: Each trial uses the median wall offset and must explain at least 80% of independent positions.
         double[] offsets = new double[distinct], errorByAngle = new double[WALK_ANGLES];
         Arrays.fill(errorByAngle, Double.POSITIVE_INFINITY);
         int bestAngle = -1, bestCount = 0;
@@ -129,7 +130,7 @@ final class EchoSurvey {
         return fitSamples(wx, wy, wr, count, .24, WALK_RMS_ERROR, WALK_SAMPLE_ERROR, .55);
     }
 
-    // Placed echoes are ordered by the walk. Each observation can support only one local segment.
+    // Yeapps code: Placed echoes are ordered by the walk. Each observation can support only one local segment.
     static double[][] fitWalkingWalls(double[] x, double[] y, double[] ranges) {
         int size = ranges.length;
         if (size < 5 || size != x.length || size != y.length) return new double[0][];
