@@ -52,7 +52,9 @@ final class QuickWallSweep {
             if (!validRange(origin)) continue;
             for (double right : rangesByPose[1]) {
                 if (!validRange(right) || Math.abs(right - origin) > 1.22 * STEP_METRES) continue;
+                double prediction = predictLast(origin, right);
                 for (double bottomRight : rangesByPose[2]) {
+                    if (!Double.isFinite(prediction) || Math.abs(prediction - bottomRight) > .16) continue;
                     if (!validRange(bottomRight)) continue;
                     Fit candidate = fitCandidate(origin, right, bottomRight);
                     if (candidate == null) continue;
@@ -67,6 +69,13 @@ final class QuickWallSweep {
             }
         }
         return best;
+    }
+
+    // Yeapps code: The first lateral slide determines nx; the wall faces the bottom-edge sector.
+    static double predictLast(double origin, double right) {
+        double nx = (origin - right) / STEP_METRES;
+        if (Math.abs(nx) > Math.sin(Math.toRadians(BOTTOM_OPENING_DEGREES))) return Double.NaN;
+        return right - STEP_METRES * Math.sqrt(1 - nx * nx);
     }
 
     private static Fit fitCandidate(double origin, double right, double bottomRight) {

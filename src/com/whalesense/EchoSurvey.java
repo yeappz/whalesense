@@ -146,16 +146,22 @@ final class EchoSurvey {
             for (int length : WALL_WINDOWS) {
                 int end = first + length;
                 if (end > size) break;
+                if (length < 6) continue;
                 if (!hasWidth(x, y, first, end)) continue;
-                Fit fit = fitWalking(Arrays.copyOfRange(x, first, end), Arrays.copyOfRange(y, first, end),
-                        Arrays.copyOfRange(ranges, first, end));
-                if (fit == null) continue;
+                Fit fit = fitWalking(Arrays.copyOfRange(x, first, end - 1), Arrays.copyOfRange(y, first, end - 1),
+                        Arrays.copyOfRange(ranges, first, end - 1));
+                if (fit == null || !supports(fit, x[end - 1], y[end - 1], ranges[end - 1])) continue;
+                boolean independent = true;
+                for (int j = first; j < end - 1; j++) {
+                    if (Math.hypot(x[j] - x[end - 1], y[j] - y[end - 1]) < WALK_POSITION_SPACING) independent = false;
+                }
+                if (!independent) continue;
                 int[] readings = supportedBy(fit, x, y, ranges, first, end);
                 if (!connectedSpan(fit, readings, x, y)) continue;
                 double value = score[end] + readings.length - 2.5 - fit.residualMetres / WALK_RMS_ERROR;
                 if (value > score[first]) {
                     score[first] = value;
-                    chosen[first] = new WallEvidence(fit, readings);
+                    chosen[first] = new WallEvidence(extend(fit, readings, x, y), readings);
                     next[first] = end;
                 }
             }
@@ -173,16 +179,23 @@ final class EchoSurvey {
             }
             walls.add(wall);
         }
-        if (walls.isEmpty()) {
-            Fit fit = fitWalking(x, y, ranges);
-            if (fit != null && connectedSpan(fit, supportedBy(fit, x, y, ranges, 0, size), x, y)) {
-                return new double[][]{endpoints(fit)};
-            }
-            return new double[0][];
-        }
         double[][] segments = new double[walls.size()][];
         for (int i = 0; i < segments.length; i++) segments[i] = endpoints(walls.get(i).fit);
         return segments;
+    }
+
+    // Yeapps code: Extend the verified plane only across observed perpendicular footpoints.
+    private static Fit extend(Fit fit, int[] readings, double[] x, double[] y) {
+        double tx = -fit.normalY, ty = fit.normalX;
+        double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
+        for (int i : readings) {
+            double along = tx * x[i] + ty * y[i];
+            low = Math.min(low, along);
+            high = Math.max(high, along);
+        }
+        double ox = fit.normalX * fit.offsetMetres, oy = fit.normalY * fit.offsetMetres;
+        return new Fit(ox + tx * low, oy + ty * low, ox + tx * high, oy + ty * high,
+                fit.normalX, fit.normalY, fit.offsetMetres, fit.residualMetres);
     }
 
     private static final class WallEvidence {

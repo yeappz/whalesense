@@ -459,6 +459,10 @@ final class RoomMapView extends View {
         for (int i = lastEcho; i >= 0 && remaining > 0; i--) {
             if (!validEcho(i)) continue;
             remaining--;
+            if (walkMap) {
+                fill(0xff83acdc);
+                canvas.drawCircle(screenX(echoX[i], echoY[i]), screenY(echoX[i], echoY[i]), dp(2), paint);
+            }
             int color = walkMap ? i == lastEcho ? 0x999accff : 0x439accff : i == lastEcho ? 0xb356f0db : 0x6056f0db;
             stroke(color, i == lastEcho ? 1.6f : 1);
             paint.setPathEffect(dash);
@@ -497,16 +501,16 @@ final class RoomMapView extends View {
         mesh.lineTo(tx, ty - lift);
         mesh.lineTo(sx, sy - lift);
         mesh.close();
-        fill(stationary ? 0x28c8a477 : 0x37ffcd83);
+        fill(stationary ? 0x28c8a477 : 0x375bcddc);
         canvas.drawPath(mesh, paint);
-        stroke(stationary ? 0x94c8a477 : 0xb5ffcd83, 1.4f);
+        stroke(stationary ? 0x94c8a477 : 0xb55bcddc, 1.4f);
         canvas.drawPath(mesh, paint);
-        stroke(stationary ? 0x45c8a477 : 0x67ffcd83, .9f);
+        stroke(stationary ? 0x45c8a477 : 0x675bcddc, .9f);
         for (int i = 1; i < 4; i++) {
             float cx = sx + (tx - sx) * i / 4, cy = sy + (ty - sy) * i / 4;
             canvas.drawLine(cx, cy, cx, cy - lift, paint);
         }
-        stroke(stationary ? SAVED_ECHO : AMBER, 3.3f);
+        stroke(stationary ? SAVED_ECHO : TEAL, 3.3f);
         canvas.drawLine(sx, sy, tx, ty, paint);
     }
 

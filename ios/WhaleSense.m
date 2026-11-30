@@ -44,6 +44,11 @@ static NSArray *numbers(IOSDoubleArray *values) {
         if (i==0) CGContextMoveToPoint(c,p.x,p.y); else CGContextAddLineToPoint(c,p.x,p.y);
     }
     CGContextStrokePath(c);
+    CGContextSetRGBFillColor(c,.51,.67,.86,1);
+    for (NSUInteger i=0;i<MIN(xs.count,ys.count);i++) {
+        double radius=2/scale;
+        CGContextFillEllipseInRect(c,CGRectMake([xs[i] doubleValue]-radius,[ys[i] doubleValue]-radius,2*radius,2*radius));
+    }
     CGContextSetRGBStrokeColor(c,.30,.92,.82,1);
     for (NSNumber *r in self.scan[@"ranges"]) {
         double d=r.doubleValue;
