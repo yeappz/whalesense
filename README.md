@@ -12,7 +12,7 @@ The 3D and model checklist tracks field validation, motion drift and offline sou
 
 ## App previews
 
-The 18-second replay runs simulated echo ranges through the detector and the Android map renderer. A 1.50 × 0.90 m furniture footprint appears at 0:05. A 0.90 m doorway appears at 0:14 after the path crosses the gap. [Watch the 3D replay](docs/previews/acoustic-objects.mp4)
+The 21-second detector demo shows a 1.50 × 0.90 m furniture footprint at 0:08 and a 0.90 m doorway at 0:17. [Watch the simulated detections](docs/previews/acoustic-objects.mp4)
 
 Illustrated interface previews using synthetic measurements. The Android view shows stationary echo ranges. The iOS view shows a walking path and a wall segment.
 
