@@ -1,5 +1,5 @@
 // Yeapps code
-package com.eluga.wavelab;
+package com.whalesense.audio;
 
 public final class Spectrum {
     public static double[] profile(short[] samples, int rate) {

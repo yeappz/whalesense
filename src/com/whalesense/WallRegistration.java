@@ -14,7 +14,7 @@ final class WallRegistration {
     private static final int MAX_HALF_DEGREES = 50;
     private static final double EPSILON = 1e-9;
 
-    enum Status { ALIGNED, UNCERTAIN, CONFLICT }
+    enum Status { ALIGNED, UNCERTAIN, OUT_OF_REACH, CONFLICT }
 
     static final class Result {
         final Status status;
@@ -36,6 +36,34 @@ final class WallRegistration {
 
     private WallRegistration() { }
 
+    static final class OriginEcho {
+        private long last;
+        private double previous = Double.NaN;
+
+        void clear() { last = 0; previous = Double.NaN; }
+
+        // Yeapps code: Compare consecutive independent pings while the mic remains at the origin.
+        double offer(long stamp, double expected, double trusted, double[] peaks) {
+            if (stamp <= last || stamp - last < 240_000_000L && last != 0) return Double.NaN;
+            double range = trusted;
+            if (!(Math.abs(range - expected) <= .12)) {
+                range = Double.NaN;
+                double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
+                if (peaks != null) for (double p : peaks) {
+                    if (!(Math.abs(p - expected) <= .12)) continue;
+                    low = Math.min(low, p);
+                    high = Math.max(high, p);
+                    if (!Double.isFinite(range) || Math.abs(p - expected) < Math.abs(range - expected)) range = p;
+                }
+                if (high - low > .06) range = Double.NaN;
+            }
+            boolean repeat = stamp - last <= 1_600_000_000L && Math.abs(range - previous) <= .06;
+            previous = range;
+            last = stamp;
+            return repeat ? range : Double.NaN;
+        }
+    }
+
     static Result fit(double[] pathX, double[] pathY, double[] echoX, double[] echoY,
                       double[] ranges, double[] wall) {
         if (!validPath(pathX, pathY) || wall == null || wall.length != 4) return new Result(Status.UNCERTAIN, null, Double.NaN);
@@ -44,6 +72,9 @@ final class WallRegistration {
         boolean crossesAtZero = crosses(pathX, pathY, segment, 0);
         Status fallback = crossesAtZero ? Status.CONFLICT : Status.UNCERTAIN;
         if (!validEchoes(echoX, echoY, ranges)) return new Result(fallback, null, Double.NaN);
+        if (ranges.length > 0 && !canReach(segment, echoX, echoY, ranges)) {
+            return new Result(crossesAtZero ? Status.CONFLICT : Status.OUT_OF_REACH, null, Double.NaN);
+        }
 
         EchoEvidence evidence = new EchoEvidence(echoX, echoY, ranges);
         Score[] scores = new Score[2 * MAX_HALF_DEGREES + 1];
@@ -91,6 +122,20 @@ final class WallRegistration {
         double along(double x, double y) { return tx * (x - this.x) + ty * (y - this.y); }
         double signedDistance(double x, double y) { return tx * (y - this.y) - ty * (x - this.x); }
         boolean includes(double along) { return along >= -EPSILON && along <= length + EPSILON; }
+    }
+
+    // Yeapps code: Rotating the walk about its starting mark preserves each microphone's radius.
+    private static boolean canReach(Segment wall, double[] x, double[] y, double[] ranges) {
+        double along = Math.max(0, Math.min(wall.length, wall.along(0, 0)));
+        double inner = Math.hypot(wall.x + along * wall.tx, wall.y + along * wall.ty);
+        double outer = Math.max(Math.hypot(wall.x, wall.y),
+                Math.hypot(wall.x + wall.length * wall.tx, wall.y + wall.length * wall.ty));
+        for (int i = 0; i < ranges.length; i++) {
+            double radius = Math.hypot(x[i], y[i]);
+            if (Math.abs(radius - ranges[i]) <= outer + MAX_RANGE_ERROR
+                    && radius + ranges[i] >= inner - MAX_RANGE_ERROR) return true;
+        }
+        return false;
     }
 
     private static final class EchoEvidence {

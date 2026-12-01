@@ -55,6 +55,33 @@ final class RoomMapView extends View {
     private double[] stationX = EMPTY, stationY = EMPTY, echo = EMPTY, wall;
     private double[] echoX = EMPTY, echoY = EMPTY;
     private double[][] walkWalls = NO_WALLS;
+    private double[][] wallFaces = NO_WALLS;
+    private AcousticObjects.Candidate[] objects = AcousticObjects.NONE;
+    private double objectAngle;
+
+    void objects(AcousticObjects.Candidate[] candidates, double angle) {
+        if (objects == candidates && objectAngle == angle) return;
+        objects = candidates;
+        objectAngle = angle;
+        updateWallFaces();
+        describe();
+        invalidate();
+    }
+    private double[] referenceWall;
+    private String referenceDistance;
+
+    void separateWall(double[] segment) {
+        if (Arrays.equals(referenceWall, segment)) return;
+        referenceWall = segment;
+        if (segment != null) {
+            double dx = segment[2] - segment[0], dy = segment[3] - segment[1];
+            double t = Math.max(0, Math.min(1, -(segment[0]*dx + segment[1]*dy)/(dx*dx + dy*dy)));
+            referenceDistance = String.format(Locale.US, "%.2f m", Math.hypot(segment[0]+t*dx, segment[1]+t*dy));
+        }
+        invalidate();
+    }
+    private double[] forecast = EMPTY;
+    private String forecastLabel = "";
     private double pinX = Double.NaN, pinY = Double.NaN, uncertainty;
     private double echoFromX = Double.NaN, echoFromY = Double.NaN, echoHitX = Double.NaN, echoHitY = Double.NaN;
     private String pinLabel = "", pinRadius = "", footer = "No measurements";
@@ -111,6 +138,16 @@ final class RoomMapView extends View {
 
     void wallEcho(double fromX, double fromY, double hitX, double hitY) {
         wallEcho(fromX, fromY, hitX, hitY, false);
+    }
+
+    void correction(double[] values) {
+        if (values == null) values = EMPTY;
+        if (Arrays.equals(forecast, values)) return;
+        forecast = values;
+        forecastLabel = values.length == 0 ? "" : String.format(Locale.US, "Expected %.2f m", values[4]);
+        if (values.length == 8) forecastLabel += String.format(Locale.US, " · Matched %.2f m", values[5]);
+        describe();
+        invalidate();
     }
 
     void wallEcho(double fromX, double fromY, double hitX, double hitY, boolean saved) {
@@ -192,7 +229,7 @@ final class RoomMapView extends View {
     void update(double[] x, double[] y, double[] echoRanges, int capturedPoints, double[] wall,
                 double pinX, double pinY, String label, double uncertainty) {
         walkMap = retrace = false;
-        walkWalls = NO_WALLS;
+        walkWalls = wallFaces = NO_WALLS;
         setStations(x, y, capturedPoints);
         setEchoes(stationX, stationY, echoRanges, captured);
         this.wall = validWall(wall, 100) ? Arrays.copyOf(wall, 4) : null;
@@ -223,9 +260,29 @@ final class RoomMapView extends View {
         uncertainty = 0;
         walkWalls = wallSegments == null ? NO_WALLS : Arrays.stream(wallSegments)
                 .filter(segment -> validWall(segment, 200)).map(segment -> Arrays.copyOf(segment, 4)).toArray(double[][]::new);
+        updateWallFaces();
         footer = (walkSteps < 0 ? "" : counted(walkSteps, "step", "steps") + " · ")
                 + counted(walkWalls.length, "fit", "fits") + " · " + counted(echoCount, "echo", "echoes");
         refresh();
+    }
+
+    private void updateWallFaces() {
+        wallFaces = walkWalls;
+        if (objects.length == 0 || walkWalls.length == 0) return;
+        double c = Math.cos(objectAngle), s = Math.sin(objectAngle);
+        List<double[]> visible = new ArrayList<>();
+        for (double[] edge : walkWalls) {
+            boolean furniture = false;
+            for (AcousticObjects.Candidate candidate : objects) {
+                if (candidate.ownsEdge(c*edge[0]+s*edge[1], c*edge[1]-s*edge[0],
+                        c*edge[2]+s*edge[3], c*edge[3]-s*edge[2])) {
+                    furniture = true;
+                    break;
+                }
+            }
+            if (!furniture) visible.add(edge);
+        }
+        wallFaces = visible.toArray(new double[visible.size()][]);
     }
 
     private void setStations(double[] x, double[] y, int capturedPoints) {
@@ -268,7 +325,7 @@ final class RoomMapView extends View {
     private void setGrid(int width, int height) {
         float inset = dp(walkMap ? 9 : 15);
         grid.set(inset, dp(hudTitle != null ? 59 : walkMap ? 28 : 33), width - inset,
-                height - dp(stationary ? 39 : walkMap ? 31 : 37));
+                height - dp(stationary ? 57 : walkMap ? 31 : 37));
     }
 
     private void fitWorld() {
@@ -374,18 +431,83 @@ final class RoomMapView extends View {
         else drawGrid(canvas, gridStep);
         drawEchoes(canvas);
         drawWall(canvas);
-        for (double[] segment : walkWalls) drawWallSegment(canvas, segment, false);
+        for (double[] segment : wallFaces) drawWallSegment(canvas, segment, false);
         if (!stationary) drawStations(canvas);
-        drawWallEcho(canvas);
+        if (forecast.length > 0) drawForecast(canvas);
+        else drawWallEcho(canvas);
         drawOrigin(canvas);
         drawSound(canvas);
         if (walkMap && !stationary) drawLandmarks(canvas);
+        if (walkMap && !stationary) drawObjects(canvas);
+        if (referenceWall != null) drawReferenceWall(canvas);
         canvas.restore();
         if (placementArmed()) {
             stroke(0x99d6b9ff, 1.25f);
             canvas.drawRoundRect(grid, dp(11), dp(11), paint);
         }
         drawFooter(canvas, step);
+    }
+
+    private void drawObjects(Canvas canvas) {
+        double c = Math.cos(objectAngle), s = Math.sin(objectAngle);
+        for (AcousticObjects.Candidate object : objects) {
+            double[] points = object.outline;
+            mesh.rewind();
+            for (int i = 0; i < points.length; i += 2) {
+                double x = c*points[i]-s*points[i+1], y = s*points[i]+c*points[i+1];
+                if (i == 0) mesh.moveTo(screenX(x,y),screenY(x,y));
+                else mesh.lineTo(screenX(x,y),screenY(x,y));
+            }
+            if (points.length > 4) mesh.close();
+            stroke(LANDMARK, 2);
+            paint.setPathEffect(dash);
+            canvas.drawPath(mesh,paint);
+            paint.setPathEffect(null);
+            double x = c*object.x-s*object.y, y = s*object.x+c*object.y;
+            float lift = 0;
+            if (perspective) {
+                // Yeapps code: A raised symbol shows the class. Only its floor outline is measured.
+                lift = object.kind == AcousticObjects.DOORWAY ? dp(29) : dp(17);
+                mesh.rewind();
+                stroke(LANDMARK, 1.6f);
+                for (int i = 0; i < points.length; i += 2) {
+                    double wx = c*points[i]-s*points[i+1], wy = s*points[i]+c*points[i+1];
+                    float sx = screenX(wx,wy), sy = screenY(wx,wy);
+                    canvas.drawLine(sx,sy,sx,sy-lift,paint);
+                    if (i == 0) mesh.moveTo(sx,sy-lift);
+                    else mesh.lineTo(sx,sy-lift);
+                }
+                if (points.length > 4) {
+                    mesh.close();
+                    fill(0x50d6b9ff);
+                    canvas.drawPath(mesh,paint);
+                }
+                stroke(LANDMARK, 2);
+                canvas.drawPath(mesh,paint);
+            }
+            textChip(canvas,object.label(),screenX(x,y),screenY(x,y)-lift-dp(14),LANDMARK);
+        }
+    }
+
+    private void drawReferenceWall(Canvas canvas) {
+        float width = Math.min(dp(141), grid.width() * .48f);
+        if (width < dp(86) || grid.height() < dp(124)) return;
+        float left = grid.right - width - dp(5), top = grid.top + dp(5), right = grid.right - dp(5);
+        fill(BACK);
+        canvas.drawRoundRect(left, top, right, top + dp(77), dp(6), dp(6), paint);
+        stroke(PANEL_EDGE, 1);
+        canvas.drawRoundRect(left, top, right, top + dp(77), dp(6), dp(6), paint);
+        caption(canvas, "Saved wall", left + dp(7), top + dp(15), LIGHT, 11, Paint.Align.LEFT);
+        caption(canvas, referenceDistance, right - dp(6), top + dp(15), TEAL, 10, Paint.Align.RIGHT);
+        float cx = (left + right)/2, cy = top + dp(39);
+        double radius = Math.max(Math.hypot(referenceWall[0],referenceWall[1]), Math.hypot(referenceWall[2],referenceWall[3]));
+        double scale = dp(17) / radius;
+        stroke(TEAL, 2.5f);
+        canvas.drawLine(cx+(float)(scale*referenceWall[0]), cy-(float)(scale*referenceWall[1]),
+                cx+(float)(scale*referenceWall[2]), cy-(float)(scale*referenceWall[3]), paint);
+        fill(LIGHT);
+        canvas.drawCircle(cx, cy, dp(2.4f), paint);
+        caption(canvas, "Calibration frame", left + dp(7), top + dp(70), MUTED, 10, Paint.Align.LEFT);
     }
 
     private void drawFront(Canvas canvas) {
@@ -548,6 +670,21 @@ final class RoomMapView extends View {
             canvas.drawCircle(hitX, hitY, dp(2), paint);
         }
         textChip(canvas, echoSaved ? "Saved echo" : "Matched echo", hitX, hitY + (dy >= 0 ? dp(16) : -dp(16)), color);
+    }
+
+    private void drawForecast(Canvas canvas) {
+        float hx = screenX(forecast[2], forecast[3]), hy = screenY(forecast[2], forecast[3]);
+        int color = forecast.length == 8 ? TEAL : BLUE;
+        stroke(color, 1.7f);
+        paint.setPathEffect(dash);
+        canvas.drawLine(screenX(forecast[0], forecast[1]), screenY(forecast[0], forecast[1]), hx, hy, paint);
+        paint.setPathEffect(null);
+        canvas.drawCircle(hx, hy, dp(7), paint);
+        if (forecast.length == 8) {
+            fill(TEAL);
+            canvas.drawCircle(screenX(forecast[6], forecast[7]), screenY(forecast[6], forecast[7]), dp(3), paint);
+        }
+        textChip(canvas, forecastLabel, hx, hy - dp(17), color);
     }
 
     private void drawStations(Canvas canvas) {
@@ -752,14 +889,16 @@ final class RoomMapView extends View {
         if (stationary) {
             float available = Math.max(0, grid.right - right - dp(8));
             String ranges = echoCount == 0 ? "No confirmed ranges" : stationaryRanges;
-            caption(canvas, fitLabel(ranges, available, 12), grid.right, y + dp(2), echoCount == 0 ? MUTED : TEAL, 12, Paint.Align.RIGHT);
+            int rangeSize = echoCount == 0 || echoCount > 2 ? 14 : 18;
+            caption(canvas, fitLabel(ranges, available, rangeSize), grid.right, y + dp(10), echoCount == 0 ? MUTED : TEAL, rangeSize, Paint.Align.RIGHT);
             String direction = stationaryDirection();
             String note = hasWalls() ? direction.isEmpty() ? "Saved wall" : "Saved wall · " + direction : direction;
-            caption(canvas, fitLabel(note, available, 10), grid.right, y + dp(18), MUTED, 10, Paint.Align.RIGHT);
+            caption(canvas, fitLabel(note, available, 12), grid.right, y + dp(30), MUTED, 12, Paint.Align.RIGHT);
         } else if (hudTitle == null) {
             caption(canvas, footer, grid.right, y + dp(8), MUTED, 10, Paint.Align.RIGHT);
         } else {
-            String summary = counted(walkWalls.length, "wall", "walls") + " · " + counted(echoCount, "echo", "echoes");
+            String summary = counted(wallFaces.length, "wall", "walls") + " · " + counted(echoCount, "echo", "echoes");
+            if (walkSteps > 0 && echoCount > 0) summary += " · " + counted(objects.length, "possible object", "possible objects");
             caption(canvas, summary, grid.right, y + dp(2), LIGHT, 10, Paint.Align.RIGHT);
             caption(canvas, hasWalls() ? "Heights illustrative" : "Unmeasured space",
                     grid.right, y + dp(16), MUTED, 9, Paint.Align.RIGHT);
@@ -767,6 +906,7 @@ final class RoomMapView extends View {
     }
 
     private String stationaryDirection() {
+        if (forecast.length > 0) return forecast.length == 8 ? "Matched direction" : "Predicted direction";
         if (echoCount == 0) return "";
         if (!Double.isFinite(echoHitX) || echoSaved) return "Direction unknown";
         return echoCount > 1 ? "Other directions unknown" : "Matched direction";
@@ -809,7 +949,7 @@ final class RoomMapView extends View {
         String status = stationary ? "Phone. " + (echoCount == 0 ? "No confirmed ranges" : "Measured ranges: " + stationaryDescription)
                 : walkMap ? (retrace ? "Retrace recorded route from last position to start. " : "Estimated path. ")
                 + (walkSteps < 0 ? "" : counted(walkSteps, "step", "steps") + ". ")
-                + counted(walkWalls.length, "fitted wall segment", "fitted wall segments") + ". "
+                + counted(wallFaces.length, "fitted wall segment", "fitted wall segments") + ". "
                 + counted(echoCount, "mapped echo", "mapped echoes")
                 : "Measured room map. " + footer;
         if (!stationary && lastEcho >= 0) status += String.format(Locale.US, ". Latest echo %.2f metres", echo[lastEcho]);
@@ -818,12 +958,15 @@ final class RoomMapView extends View {
             if (!direction.isEmpty()) status += ". " + direction;
             if (hasWalls()) status += ". Saved wall estimate";
         } else if (wall != null) status += ". Estimated wall";
-        if (Double.isFinite(echoHitX)) status += String.format(Locale.US,
+        if (forecast.length > 0) status += ". " + forecastLabel;
+        if (referenceWall != null) status += ". Separate calibration view. Saved wall " + referenceDistance + " from its starting mic.";
+        if (forecast.length == 0 && Double.isFinite(echoHitX)) status += String.format(Locale.US,
                 ". %s. Fitted reflection, about %.2f metres from measurement point",
                 echoSaved ? "Saved echo" : "Matched echo", Math.hypot(echoHitX - echoFromX, echoHitY - echoFromY));
         if (Double.isFinite(pinX)) status += ". Approximate " + pinLabel + (pinRadius.isEmpty() ? "" : " " + pinRadius);
         if (walkMap && !stationary) {
             if (uncertainRoute) status += ". Route alignment uncertain";
+            for (AcousticObjects.Candidate object : objects) status += ". " + object.label();
             for (FloorLandmark mark : marks) status += ". User-marked " + mark.kind.label;
         }
         if (perspective) {

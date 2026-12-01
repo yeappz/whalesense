@@ -27,5 +27,8 @@ ios/*.xcodeproj/
 *.trace
 *.jsonl
 saved-walk*.json
+*.dpapi
+measured-walk/
+test-history/
 .DS_Store
 __pycache__/

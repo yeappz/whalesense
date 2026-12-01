@@ -14,9 +14,8 @@ import android.media.audiofx.AcousticEchoCanceler;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.AutomaticGainControl;
 import android.media.audiofx.NoiseSuppressor;
-import android.os.Build;
 import android.os.Process;
-import com.eluga.wavelab.LiveSoundIdentifier;
+import com.whalesense.audio.LiveSoundIdentifier;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -338,7 +337,6 @@ final class AudioPipeline implements AutoCloseable {
             int unheard = 0, withoutRange = 0;
             int owner = 0;
             boolean shortBurst = false, paired = false, walkProfile = false;
-            boolean elugaZ1 = "Panasonic".equalsIgnoreCase(Build.MANUFACTURER) && "Eluga Z1".equalsIgnoreCase(Build.MODEL);
             try {
                 while (running) {
                     int current = sonarSession.get();
@@ -346,7 +344,7 @@ final class AudioPipeline implements AutoCloseable {
                         if (track != null) { track.release(); track = null; }
                         boolean walk = (current & 3) == 3;
                         boolean sweep = (current & 7) == 7;
-                        boolean usePair = walk && !sweep && !elugaZ1;
+                        boolean usePair = walk && !sweep;
                         if (walk || walkProfile || shortBurst) {
                             sonar = usePair ? EchoSonar.forWalk(rate) : new EchoSonar(rate, walk);
                             sonar.mappingCandidates(sweep);
