@@ -14,7 +14,31 @@ static NSArray *numbers(IOSDoubleArray *values) {
 
 @interface RoomView : UIView
 @property(nonatomic,copy) NSDictionary *scan;
+@property(nonatomic) BOOL listening;
 @end
+
+static NSArray *objectMarkers(ComWhalesenseScanSession *session) {
+    NSMutableArray *list = [NSMutableArray array];
+    for (int i=0; i<session.objectCount; i++) {
+        [list addObject:@{@"label":[session objectLabelWithInt:i], @"outline":numbers([session objectOutlineWithInt:i])}];
+    }
+    return list;
+}
+
+static BOOL isFurnitureSide(NSArray *objects, double ax, double ay, double bx, double by) {
+    for (NSDictionary *object in objects) {
+        NSArray *p = object[@"outline"];
+        if (p.count != 8) continue;
+        for (NSUInteger i = 0; i < 8; i += 2) {
+            NSUInteger j = (i + 2) % 8;
+            double x = [p[i] doubleValue], y = [p[i+1] doubleValue];
+            double u = [p[j] doubleValue], v = [p[j+1] doubleValue];
+            if ((hypot(ax-x,ay-y) <= .18 && hypot(bx-u,by-v) <= .18)
+                    || (hypot(bx-x,by-y) <= .18 && hypot(ax-u,ay-v) <= .18)) return YES;
+        }
+    }
+    return NO;
+}
 
 @implementation RoomView
 - (void)drawRect:(CGRect)rect {
@@ -25,10 +49,13 @@ static NSArray *numbers(IOSDoubleArray *values) {
     for (NSNumber *n in walls) extent = MAX(extent, fabs(n.doubleValue)+1);
     double x = [xs.lastObject doubleValue], y = [ys.lastObject doubleValue];
     for (NSNumber *r in self.scan[@"ranges"]) extent = MAX(extent, MAX(fabs(x),fabs(y))+r.doubleValue);
-    CGFloat scale = MIN(self.bounds.size.width*.45, self.bounds.size.height*.39)/extent;
+    CGRect plot = UIEdgeInsetsInsetRect(self.bounds, UIEdgeInsetsMake(64, 0, 44, 0));
+    if (CGRectIsEmpty(plot)) return;
+    CGFloat scale = MIN(plot.size.width*.45, plot.size.height*.39)/extent;
     CGContextRef c = UIGraphicsGetCurrentContext();
     CGContextSaveGState(c);
-    CGContextTranslateCTM(c, CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+    CGContextClipToRect(c,plot);
+    CGContextTranslateCTM(c, CGRectGetMidX(plot), CGRectGetMidY(plot));
     CGContextScaleCTM(c, scale, -scale*.70);
     CGContextSetLineWidth(c, 1/scale);
     CGContextSetRGBStrokeColor(c, .09,.18,.23,1);
@@ -57,23 +84,102 @@ static NSArray *numbers(IOSDoubleArray *values) {
     for (NSUInteger i=0;i+3<walls.count;i+=4) {
         double a=[walls[i] doubleValue], b=[walls[i+1] doubleValue];
         double e=[walls[i+2] doubleValue], f=[walls[i+3] doubleValue];
+        if (isFurnitureSide(self.scan[@"objects"],a,b,e,f)) continue;
         CGContextMoveToPoint(c,a,b); CGContextAddLineToPoint(c,e,f);
         CGContextAddLineToPoint(c,e,f+.4); CGContextAddLineToPoint(c,a,b+.4); CGContextClosePath(c);
         CGContextSetRGBFillColor(c,.22,.70,.80,.24); CGContextDrawPath(c,kCGPathFillStroke);
     }
     CGContextSetRGBFillColor(c,.8,1,1,1);
     CGContextFillEllipseInRect(c,CGRectMake(x-4/scale,y-4/scale,8/scale,8/scale));
+    NSArray *prediction = self.listening ? self.scan[@"forecast"] : nil;
+    if (prediction.count >= 5) {
+        double hx = [prediction[2] doubleValue], hy = [prediction[3] doubleValue];
+        CGFloat dash[] = {5/scale, 4/scale}, radius = 7/scale;
+        if (prediction.count == 8) CGContextSetRGBStrokeColor(c,.34,.94,.86,1);
+        else CGContextSetRGBStrokeColor(c,.60,.80,1,1);
+        CGContextSetLineDash(c,0,dash,2);
+        CGContextMoveToPoint(c,[prediction[0] doubleValue],[prediction[1] doubleValue]);
+        CGContextAddLineToPoint(c,hx,hy);
+        CGContextStrokePath(c);
+        CGContextSetLineDash(c,0,NULL,0);
+        CGContextStrokeEllipseInRect(c,CGRectMake(hx-radius,hy-radius,2*radius,2*radius));
+        if (prediction.count == 8) {
+            CGContextSetRGBFillColor(c,.34,.94,.86,1);
+            CGContextFillEllipseInRect(c,CGRectMake([prediction[6] doubleValue]-radius/2,
+                    [prediction[7] doubleValue]-radius/2,radius,radius));
+        }
+    }
+    CGContextRestoreGState(c);
+    CGContextSaveGState(c);
+    CGContextClipToRect(c,plot);
+    UIColor *violet = [UIColor colorWithRed:.83 green:.74 blue:1 alpha:1];
+    for (NSDictionary *marker in self.scan[@"objects"]) {
+        NSArray *outline = marker[@"outline"];
+        if (outline.count != 4 && outline.count != 8) continue;
+        CGPoint mid = CGPointZero;
+        UIBezierPath *shape = [UIBezierPath bezierPath];
+        UIBezierPath *symbol = [UIBezierPath bezierPath], *risers = [UIBezierPath bezierPath];
+        CGFloat lift = outline.count == 8 ? 17 : 29;
+        for (NSUInteger i=0; i<outline.count; i+=2) {
+            CGPoint p = CGPointMake(CGRectGetMidX(plot)+scale*[outline[i] doubleValue],
+                    CGRectGetMidY(plot)-scale*.70*[outline[i+1] doubleValue]);
+            if (i==0) [shape moveToPoint:p]; else [shape addLineToPoint:p];
+            CGPoint top = CGPointMake(p.x,p.y-lift);
+            if (i==0) [symbol moveToPoint:top]; else [symbol addLineToPoint:top];
+            [risers moveToPoint:p]; [risers addLineToPoint:top];
+            mid.x += p.x*2/outline.count; mid.y += p.y*2/outline.count;
+        }
+        if (outline.count==8) {
+            [shape closePath]; [symbol closePath];
+            [[violet colorWithAlphaComponent:.30] setFill]; [symbol fill];
+        }
+        [violet setStroke]; risers.lineWidth=1.5; [risers stroke];
+        symbol.lineWidth=2; [symbol stroke];
+        CGFloat dashes[]={4,3};
+        [shape setLineDash:dashes count:2 phase:0]; shape.lineWidth=2; [violet setStroke]; [shape stroke];
+        NSString *name=marker[@"label"];
+        NSDictionary *attr=@{NSFontAttributeName:[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold],
+            NSForegroundColorAttributeName:violet, NSBackgroundColorAttributeName:self.backgroundColor};
+        CGSize size=[name sizeWithAttributes:attr];
+        [name drawAtPoint:CGPointMake(MAX(CGRectGetMinX(plot),MIN(CGRectGetMaxX(plot)-size.width,mid.x-size.width/2)),
+                MAX(CGRectGetMinY(plot),mid.y-size.height-lift-6)) withAttributes:attr];
+    }
     CGContextRestoreGState(c);
     NSMutableArray *labels=[NSMutableArray array];
     for (NSNumber *r in self.scan[@"ranges"]) [labels addObject:[NSString stringWithFormat:@"%.2f m",r.doubleValue]];
     NSString *measurements=[labels componentsJoinedByString:@"   "];
-    [measurements drawAtPoint:CGPointMake(8,8) withAttributes:@{NSFontAttributeName:[UIFont preferredFontForTextStyle:UIFontTextStyleBody], NSForegroundColorAttributeName:UIColor.whiteColor}];
-    self.accessibilityLabel=measurements.length ? measurements : @"Sonar map";
+    if (prediction.count >= 5) {
+        measurements = [NSString stringWithFormat:@"Expected %.2f m",[prediction[4] doubleValue]];
+        if (prediction.count == 8) measurements = [measurements stringByAppendingFormat:@" · Matched %.2f m",[prediction[5] doubleValue]];
+    }
+    NSString *status = self.listening ? (labels.count ? @"Live ranges" : @"Listening for echoes")
+                                      : (self.scan ? @"Saved scan" : @"Ready");
+    if (xs.count > 1 && self.scan[@"objects"]) {
+        NSUInteger count = [self.scan[@"objects"] count];
+        status = [status stringByAppendingFormat:@" · %lu possible object%@",(unsigned long)count,count==1?@"":@"s"];
+    }
+    UIColor *muted = [UIColor colorWithRed:.62 green:.74 blue:.78 alpha:1];
+    UIColor *mint = [UIColor colorWithRed:.34 green:.94 blue:.86 alpha:1];
+    [@"Sonar map" drawAtPoint:CGPointMake(8,4) withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:22], NSForegroundColorAttributeName:UIColor.whiteColor}];
+    [status drawAtPoint:CGPointMake(8,35) withAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:15], NSForegroundColorAttributeName:muted}];
+    [measurements drawInRect:CGRectMake(8,CGRectGetMaxY(plot)+6,self.bounds.size.width-16,38)
+              withAttributes:@{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightMedium], NSForegroundColorAttributeName:mint}];
+    self.accessibilityLabel=[NSString stringWithFormat:@"Sonar map. %@. %@",status,measurements];
+    for (NSDictionary *marker in self.scan[@"objects"]) self.accessibilityLabel=[self.accessibilityLabel stringByAppendingFormat:@". %@",marker[@"label"]];
 }
 @end
 
 @interface Scanner : UIViewController
 @end
+
+static void saveScan(NSDictionary *scan) {
+    if (!scan) return;
+    NSMutableDictionary *saved = [scan mutableCopy];
+    [saved removeObjectForKey:@"forecast"];
+    NSUserDefaults *prefs = [NSUserDefaults standardUserDefaults];
+    NSDictionary *previous = [prefs dictionaryForKey:@"room"];
+    if ([saved[@"x"] count] > 1 || [previous[@"x"] count] <= 1) [prefs setObject:saved forKey:@"room"];
+}
 
 @implementation Scanner {
     RoomView *_map;
@@ -81,6 +187,7 @@ static NSArray *numbers(IOSDoubleArray *values) {
     AVAudioEngine *_engine;
     AVAudioPlayerNode *_player;
     CMMotionManager *_motion;
+    ComWhalesenseScanSession *_session;
     NSOperationQueue *_work;
     NSUInteger _generation;
     BOOL _running, _armed;
@@ -119,13 +226,27 @@ static NSArray *numbers(IOSDoubleArray *values) {
     dispatch_async(dispatch_get_main_queue(), ^{ if(self->_running) [self stop]; });
 }
 - (void)stop {
-    _generation++; _running=NO;
+    _generation++; _running=NO; _map.listening=NO; [_map setNeedsDisplay];
     [_motion stopDeviceMotionUpdates];
     if (_armed) { [_engine.inputNode removeTapOnBus:0]; _armed=NO; }
     [_player stop]; [_engine stop]; _engine=nil; _player=nil;
-    [_work cancelAllOperations];
     [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
-    if (_map.scan) [[NSUserDefaults standardUserDefaults] setObject:_map.scan forKey:@"room"];
+    ComWhalesenseScanSession *finished = _session;
+    _session = nil;
+    if (finished) {
+        saveScan(_map.scan);
+        NSUInteger stopped = _generation;
+        jlong end = (jlong)(CACurrentMediaTime()*1e9);
+        [_work addOperationWithBlock:^{
+            [finished settleWithLong:end];
+            NSDictionary *last = @{@"x":numbers(finished.pathX), @"y":numbers(finished.pathY),
+                    @"walls":numbers(finished.segments), @"ranges":numbers([finished rangesWithLong:end]), @"objects":objectMarkers(finished)};
+            dispatch_async(dispatch_get_main_queue(), ^{
+                saveScan(last);
+                if (stopped == self->_generation) { self->_map.scan = last; [self->_map setNeedsDisplay]; }
+            });
+        }];
+    }
     [_toggle setTitle:@"Start" forState:UIControlStateNormal]; _toggle.enabled=YES;
 }
 - (void)fail:(NSString *)message {
@@ -196,7 +317,8 @@ static NSArray *numbers(IOSDoubleArray *values) {
                 IOSShortArray *pcm=[IOSShortArray arrayWithShorts:(const jshort *)copy.bytes count:window];
                 [session captureWithShortArray:pcm withLong:stamp];
                 NSDictionary *map=@{@"x":numbers(session.pathX),@"y":numbers(session.pathY),
-                    @"walls":numbers(session.segments),@"ranges":numbers([session rangesWithLong:stamp+360000000])};
+                    @"walls":numbers(session.segments),@"ranges":numbers([session rangesWithLong:stamp+360000000]),
+                    @"forecast":numbers([session forecastWithLong:stamp+360000000]), @"objects":objectMarkers(session)};
                 dispatch_async(dispatch_get_main_queue(), ^{
                     if(ticket==self->_generation) { self->_map.scan=map; [self->_map setNeedsDisplay]; }
                 });
@@ -205,7 +327,8 @@ static NSArray *numbers(IOSDoubleArray *values) {
     }];
     _armed=YES;
     if(![_engine startAndReturnError:&error]) { [self fail:@"Audio unavailable"]; return; }
-    [_player play]; _map.scan=nil; [_map setNeedsDisplay]; _running=YES; _toggle.enabled=YES;
+    _session=session;
+    [_player play]; _map.listening=YES; _map.scan=nil; [_map setNeedsDisplay]; _running=YES; _toggle.enabled=YES;
     [_toggle setTitle:@"Stop" forState:UIControlStateNormal];
     if(_motion.deviceMotionAvailable) {
         _motion.deviceMotionUpdateInterval=.04;

@@ -1,5 +1,5 @@
 // Yeapps code
-package com.eluga.wavelab;
+package com.whalesense.audio;
 import java.util.function.Consumer;
 
 public final class LiveSoundIdentifier implements AutoCloseable {

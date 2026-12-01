@@ -29,7 +29,7 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.FrameLayout;
-import com.eluga.wavelab.SourceScan;
+import com.whalesense.audio.SourceScan;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -66,7 +66,6 @@ public final class MainActivity extends Activity {
     private final Runnable expirePin = this::updateScope;
     private final Runnable expireMapEcho = this::updateMapEcho;
     private final Runnable expireDirection = this::updateSimpleMap;
-    private final Runnable checkWalkAnchor = this::updateSimpleMap;
     private final Runnable expireStationaryEchoes = this::updateSimpleMap;
     private final StationaryEchoes stationaryEchoes = new StationaryEchoes();
     private AudioPipeline pipeline;
@@ -79,8 +78,11 @@ public final class MainActivity extends Activity {
     private boolean viewStationary;
     private double[] savedStationary = new double[0];
     private double[] lastStationaryReadings = new double[0];
-    private int anchorHits;
-    private long anchorDeadline, anchorLast;
+    private final WallRegistration.OriginEcho originEcho = new WallRegistration.OriginEcho();
+    private double walkFrameAngle = Double.NaN;
+    private WallRegistration.Status walkWallStatus = WallRegistration.Status.UNCERTAIN;
+    private int lastFitPoints;
+    private double[][] localWalkWalls = NO_WALLS;
     private String surveyMessage = "", bearingState = "Mic off", pinLabel, surveySound;
     private SurveyPose pose;
     private SurveySession survey;
@@ -99,6 +101,8 @@ public final class MainActivity extends Activity {
     private double stride, walkHeading = Double.NaN;
     private double[] walkedX, walkedY, walkedEcho, walkedEchoX, walkedEchoY, walkedEchoRanges;
     private double[][] walkedWalls = NO_WALLS, walkWalls = NO_WALLS;
+    private AcousticObjects.Candidate[] walkObjects = AcousticObjects.NONE, savedObjects = AcousticObjects.NONE;
+    private EchoCorrection correction = new EchoCorrection();
     private final List<FloorLandmark> walkMarks = new ArrayList<>(), savedMarks = new ArrayList<>();
     private FloorLandmark.Kind placing;
     private long headingLoss;
@@ -132,6 +136,7 @@ public final class MainActivity extends Activity {
         registerSavedWalk();
         createScreen();
         createSonarScreen();
+        restoreObjects();
         applyNight();
         updateButtons();
     }
@@ -481,6 +486,7 @@ public final class MainActivity extends Activity {
             if (pose.moving()) stationaryEchoes.clear();
             else if (estimate != null && estimate.directHeard) {
                 stationaryEchoes.offer(range, estimate.mappingRanges, capturedNanos);
+                if (walkAligned && Double.isFinite(range)) correction.observe(0, 0, range, capturedNanos, walkWalls);
             }
             updateSimpleMap();
         }
@@ -788,11 +794,13 @@ public final class MainActivity extends Activity {
         walkHeading = pose.heading();
         headingLoss = 0;
         walkWalls = NO_WALLS;
+        correction = new EchoCorrection();
         walkAligned = false;
-        anchorHits = 0;
-        anchorLast = 0;
-        anchorDeadline = System.nanoTime() + 4_500_000_000L;
-        if (simpleUi && quickWallFit != null) ui.postDelayed(checkWalkAnchor, 4550);
+        originEcho.clear();
+        walkFrameAngle = Double.NaN;
+        walkWallStatus = WallRegistration.Status.UNCERTAIN;
+        localWalkWalls = NO_WALLS;
+        walkObjects = AcousticObjects.NONE;
         walkMarks.clear();
         placing = null;
         retracing = false;
@@ -852,7 +860,6 @@ public final class MainActivity extends Activity {
         walk = null;
         odometry = null;
         placing = null;
-        boolean preserveAligned = simpleUi && quickWallFit != null && savedWalkAligned && !walkAligned;
         if (simpleUi && finished.points() == 1) {
             double[] local = stationaryEchoes.ranges(System.nanoTime());
             if (local.length == 0) local = lastStationaryReadings;
@@ -861,7 +868,7 @@ public final class MainActivity extends Activity {
                 saveStationary();
                 message = "Stationary scan saved";
             } else if (message.equals("Walk saved")) message = "No confirmed echo";
-        } else if (finished.points() > 1 && !preserveAligned) {
+        } else if (finished.points() > 1) {
             walkedX = finished.x();
             walkedY = finished.y();
             walkedEcho = finished.echoes();
@@ -869,8 +876,9 @@ public final class MainActivity extends Activity {
             walkedEchoX = samples.x;
             walkedEchoY = samples.y;
             walkedEchoRanges = samples.ranges;
-            walkedWalls = walkWalls;
-            savedWalkAligned = simpleUi && walkAligned;
+            walkedWalls = simpleUi ? localWalkWalls : walkWalls;
+            savedObjects = walkObjects;
+            savedWalkAligned = false;
             savedWalkFromMark = simpleUi && quickWallFit != null;
             registerSavedWalk();
             savedMarks.clear();
@@ -881,10 +889,9 @@ public final class MainActivity extends Activity {
             preferences.edit().putBoolean("viewStationary", false).apply();
             preferences.edit().putBoolean("viewWalk", true).apply();
             requestWalkFit(finished);
-        } else if (message.equals("Walk saved")) message = preserveAligned ? "Saved room kept" : "No walk captured";
+        } else if (message.equals("Walk saved")) message = "No walk captured";
         if (simpleUi) {
             ui.removeCallbacks(expireDirection);
-            ui.removeCallbacks(checkWalkAnchor);
             ui.removeCallbacks(expireStationaryEchoes);
             stationaryEchoes.clear();
         }
@@ -894,25 +901,11 @@ public final class MainActivity extends Activity {
     }
 
     private double confirmWalkAnchor(EchoSonar.Estimate estimate, long stamp) {
-        if (quickWallFit == null || walk.points() != 1 || pose.moving()
-                || !Double.isFinite(walkHeading) || stamp - anchorLast < 240_000_000L) return Double.NaN;
-        double closest = Double.NaN, difference = .12;
-        for (double value : estimate.mappingRanges) {
-            double deviation = Math.abs(value - quickWallFit.distanceMetres);
-            if (deviation <= difference) {
-                closest = value;
-                difference = deviation;
-            }
+        if (quickWallFit == null || walk.points() != 1 || pose.moving()) {
+            originEcho.clear();
+            return Double.NaN;
         }
-        if (!Double.isFinite(closest) || walkAligned) return closest;
-        if (stamp > anchorDeadline) return Double.NaN;
-        if (anchorLast != 0 && stamp - anchorLast > 1_600_000_000L) anchorHits = 0;
-        anchorLast = stamp;
-        if (++anchorHits < 2) return Double.NaN;
-        walkAligned = true;
-        if (savedWalkAligned) walkWalls = LiveWallMap.join(walkedWalls, walkWalls);
-        updateSimpleMap();
-        return closest;
+        return originEcho.offer(stamp, quickWallFit.distanceMetres, estimate.rangeMetres, estimate.mappingRanges);
     }
 
     private void updateSimpleMap() {
@@ -925,17 +918,17 @@ public final class MainActivity extends Activity {
         }
         ui.removeCallbacks(expireStationaryEchoes);
         roomMap.stationaryView(false);
-        boolean aligned = active ? walkAligned : savedRegistration != null && savedRegistration.aligned;
-        boolean confirming = active && anchor && !aligned && System.nanoTime() < anchorDeadline && walk.points() == 1;
-        boolean anchorVisible = anchor;
-        boolean savedRoute = !active && walkedX != null && (!anchor || aligned || savedWalkFromMark);
-        double[][] walls = active ? walkWalls : savedRoute ? walkedWalls : NO_WALLS;
+        boolean aligned = active ? walkAligned : savedWalkAligned || savedRegistration != null && savedRegistration.aligned;
+        boolean savedRoute = !active && walkedX != null;
+        boolean anchorVisible = anchor && (aligned || !active && !savedRoute);
+        roomMap.separateWall(anchor && !aligned && (active || savedRoute) ? savedWallFootprint() : null);
+        double[][] walls = active ? walkWalls : savedRoute ? AcousticObjects.openDoorways(walkedWalls,savedObjects) : NO_WALLS;
         double[] x = savedRoute ? walkedX : new double[]{0}, y = savedRoute ? walkedY : new double[]{0};
         double[] echoX = savedRoute ? walkedEchoX : null, echoY = savedRoute ? walkedEchoY : null;
         double[] echoRanges = savedRoute ? walkedEchoRanges : null;
         double[] fallbackEchoes = savedRoute ? walkedEcho : null;
         List<FloorLandmark> marks = savedRoute ? savedMarks : Collections.emptyList();
-        if (savedRoute && aligned && savedRegistration.angleRadians != 0) {
+        if (savedRoute && !savedWalkAligned && aligned && savedRegistration.angleRadians != 0) {
             double angle = savedRegistration.angleRadians;
             double[][] path = rotatePositions(x, y, angle);
             x = path[0];
@@ -959,8 +952,8 @@ public final class MainActivity extends Activity {
             marks = rotatedMarks;
         }
         double[][] reflectionWalls = walls;
-        if (anchorVisible) {
-            walls = LiveWallMap.join(new double[][]{savedWallFootprint()}, walls);
+        if (anchorVisible && !active) {
+            walls = LiveWallMap.join(walls, new double[][]{savedWallFootprint()});
             if (aligned) reflectionWalls = walls;
         }
         if (active) {
@@ -970,6 +963,7 @@ public final class MainActivity extends Activity {
             echoX = samples.x;
             echoY = samples.y;
             echoRanges = samples.ranges;
+            updateCorrection(x[x.length - 1], y[y.length - 1]);
         } else if (anchorVisible && !savedRoute) {
             echoX = QuickWallSweep.X;
             echoY = QuickWallSweep.Y;
@@ -977,13 +971,15 @@ public final class MainActivity extends Activity {
         }
         roomMap.perspective(true);
         roomMap.uncertainRoute(anchor && !aligned && (active || savedRoute));
+        double objectAngle = savedRoute && !savedWalkAligned && aligned ? savedRegistration.angleRadians : 0;
+        roomMap.objects(active ? walkObjects : savedRoute ? savedObjects : AcousticObjects.NONE, objectAngle);
         roomMap.updateWalk(x, y, fallbackEchoes, echoX, echoY, echoRanges, walls,
                 active || savedRoute ? x.length - 1 : -1, false);
         roomMap.landmarks(marks, null, null);
+        if (!active) roomMap.correction(null);
         showDirection(active, anchorVisible, reflectionWalls);
-        String status = active ? simpleWalkStatus(confirming, anchor, aligned) : pendingWalk ? "Opening mic"
-                : savedRoute && anchor && !aligned ? savedRegistration != null && savedRegistration.conflict
-                        ? "Saved route · Wall alignment conflicts" : "Saved route · Alignment unknown"
+        String status = active ? simpleWalkStatus(anchor, aligned) : pendingWalk ? "Opening mic"
+                : savedRoute && anchor && !aligned ? savedAlignmentStatus()
                 : !surveyMessage.isEmpty() ? surveyMessage : anchor ? "Start at saved wall mark"
                 : savedRoute ? "Saved map" : "Ready";
         roomMap.sonarHud("Sonar map", status);
@@ -996,7 +992,9 @@ public final class MainActivity extends Activity {
     }
 
     private void renderStationaryMap(boolean active) {
+        roomMap.objects(AcousticObjects.NONE, 0);
         boolean live = active || pendingWalk;
+        roomMap.separateWall(active && quickWallFit != null && !walkAligned ? savedWallFootprint() : null);
         double[] ranges = live ? stationaryEchoes.ranges(System.nanoTime()) : savedStationary;
         ui.removeCallbacks(expireDirection);
         ui.removeCallbacks(expireStationaryEchoes);
@@ -1007,8 +1005,13 @@ public final class MainActivity extends Activity {
         roomMap.perspective(true);
         roomMap.stationaryView(true);
         roomMap.uncertainRoute(false);
+        if (active && !pose.moving()) updateCorrection(0, 0);
+        else {
+            if (active) correction.aim(0, 0, NO_WALLS, System.nanoTime());
+            roomMap.correction(null);
+        }
         roomMap.updateWalk(new double[]{0}, new double[]{0}, null, new double[ranges.length], new double[ranges.length],
-                ranges, NO_WALLS, -1, false);
+                ranges, active && walkAligned ? walkWalls : NO_WALLS, -1, false);
         roomMap.landmarks(Collections.emptyList(), null, null);
         double[] reflection = null;
         if (active && walkAligned && quickWallFit != null) {
@@ -1022,10 +1025,10 @@ public final class MainActivity extends Activity {
         else roomMap.wallEcho(Double.NaN, Double.NaN, Double.NaN, Double.NaN);
         String status;
         if (pendingWalk) status = "Opening mic";
-        else if (!active) status = "Saved scan · Direction unknown";
+        else if (!active) status = "Saved scan";
         else if (walkSonarStopped) status = mapScanIssue.isEmpty() ? "Sonar paused" : mapScanIssue;
         else if (ranges.length == 0) status = "Listening for echoes";
-        else status = reflection == null ? "Live ranges · Direction unknown" : "Live ranges · Wall match";
+        else status = "Live ranges";
         roomMap.sonarHud("Sonar map", status);
     }
 
@@ -1073,10 +1076,16 @@ public final class MainActivity extends Activity {
         return new double[][]{rx, ry};
     }
 
-    private String simpleWalkStatus(boolean confirming, boolean anchor, boolean aligned) {
+    private String savedAlignmentStatus() {
+        if (savedRegistration == null) return "Alignment unknown";
+        if (savedRegistration.status == WallRegistration.Status.OUT_OF_REACH) return "Echoes cannot reach saved wall";
+        return savedRegistration.conflict ? "Wall alignment conflicts" : "Alignment unknown";
+    }
+
+    private String simpleWalkStatus(boolean anchor, boolean aligned) {
         if (walkSonarStopped) return "Sonar paused · Path only";
         if (!Double.isFinite(walkHeading) || headingLoss != 0) return "Hold phone flat";
-        if (confirming) return "Hold at saved mark";
+        if (anchor && walkWallStatus == WallRegistration.Status.OUT_OF_REACH) return "Echoes cannot reach saved wall";
         if (anchor && !aligned) return "Scanning · Alignment unconfirmed";
         return walk.points() == 1 ? "Walk slowly · Top edge forward" : "Scanning";
     }
@@ -1102,31 +1111,91 @@ public final class MainActivity extends Activity {
         roomMap.wallEcho(Double.NaN, Double.NaN, Double.NaN, Double.NaN);
     }
 
+    private void updateCorrection(double x, double y) {
+        long now = System.nanoTime();
+        WalkTrace.Sounding echo = walk.latest();
+        if (echo != null && !walkSonarStopped) correction.observe(echo.x, echo.y, echo.range, echo.time, walkWalls);
+        correction.aim(x, y, walkSonarStopped ? NO_WALLS : walkWalls, now);
+        roomMap.correction(correction.view(now));
+    }
+
     private void requestWalkFit(WalkTrace trace) {
         int revision = trace.soundingRevision();
-        if (revision == 0 || trace == lastFit && revision == lastFitRevision) return;
+        boolean checkAnchor = trace == walk && simpleUi && quickWallFit != null;
+        boolean freshEchoes = trace != lastFit || revision != lastFitRevision;
+        if (revision == 0 || !freshEchoes && lastFitPoints == trace.points()) return;
         pendingFit = trace;
         if (fittingWalk || isDestroyed()) return;
         pendingFit = null;
         lastFit = trace;
         lastFitRevision = revision;
+        lastFitPoints = trace.points();
         WalkTrace.Soundings samples = trace.soundings(WALK_SOUNDINGS);
-        if (samples.ranges.length < 5) return;
+        if (samples.ranges.length < (checkAnchor ? 2 : 5)) return;
+        double[] anchor = checkAnchor ? savedWallFootprint() : null;
+        double[] pathX = trace.x(), pathY = trace.y();
+        double[][] prior = (trace == walk ? (simpleUi ? localWalkWalls : walkWalls) : walkedWalls).clone();
         fittingWalk = true;
         wallFitter.execute(() -> {
-            double[][] segments = EchoSurvey.fitWalkingWalls(samples.x, samples.y, samples.ranges);
+            double[][] segments = freshEchoes ? EchoSurvey.fitWalkingWalls(samples.x, samples.y, samples.ranges) : NO_WALLS;
+            AcousticObjects.Candidate[] objects = AcousticObjects.detect(LiveWallMap.join(prior, segments),
+                    samples.x, samples.y, samples.ranges, pathX, pathY);
+            WallRegistration.Result registration = anchor == null ? null
+                    : WallRegistration.fit(pathX, pathY, samples.x, samples.y, samples.ranges, anchor);
             ui.post(() -> {
                 fittingWalk = false;
                 if (isDestroyed()) return;
-                if (trace == walk) walkWalls = simpleUi ? LiveWallMap.join(walkWalls, segments) : segments;
+                if (trace == walk) {
+                    if (simpleUi) applyWalkFit(segments, anchor, registration, objects);
+                    else if (freshEchoes) walkWalls = segments;
+                    walkObjects = objects;
+                }
                 if (trace == savedWalkTrace) {
-                    walkedWalls = simpleUi ? LiveWallMap.join(walkedWalls, segments) : segments;
+                    savedObjects = objects;
+                    if (freshEchoes) walkedWalls = simpleUi ? LiveWallMap.join(walkedWalls, segments) : segments;
                     saveWalk();
                 }
                 updateSurvey();
                 if (pendingFit != null) requestWalkFit(pendingFit);
             });
         });
+    }
+
+    private void restoreObjects() {
+        if (walkedEchoRanges == null || walkedX == null) return;
+        double[] x = walkedEchoX, y = walkedEchoY, r = walkedEchoRanges, px = walkedX, py = walkedY;
+        double[][] walls = walkedWalls;
+        wallFitter.execute(() -> {
+            double[][] fitted = EchoSurvey.fitWalkingWalls(x,y,r);
+            double[][] merged = LiveWallMap.join(walls,fitted);
+            AcousticObjects.Candidate[] objects = AcousticObjects.detect(merged,x,y,r,px,py);
+            ui.post(() -> {
+                if (isDestroyed() || walkedX != px) return;
+                walkedWalls = merged;
+                savedObjects = objects;
+                updateSimpleMap();
+            });
+        });
+    }
+
+    private void applyWalkFit(double[][] segments, double[] anchor, WallRegistration.Result registration,
+                              AcousticObjects.Candidate[] objects) {
+        localWalkWalls = LiveWallMap.join(localWalkWalls, segments);
+        double angle = registration != null && registration.aligned ? registration.angleRadians : Double.NaN;
+        if (!Double.isFinite(angle)) {
+            walkWalls = localWalkWalls;
+        } else if (angle == walkFrameAngle && walkObjects.length == 0 && objects.length == 0) {
+            walkWalls = LiveWallMap.join(walkWalls, segments);
+        } else {
+            // Yeapps code: Registration rotates the path into calibration space. Display its inverse on the live path.
+            double[][] p = rotatePositions(new double[]{anchor[0], anchor[2]}, new double[]{anchor[1], anchor[3]}, -angle);
+            walkWalls = LiveWallMap.join(localWalkWalls, new double[][]{{p[0][0], p[1][0], p[0][1], p[1][1]}});
+        }
+        walkWalls = AcousticObjects.openDoorways(walkWalls,objects);
+        if (Double.compare(angle, walkFrameAngle) != 0) correction = new EchoCorrection();
+        walkFrameAngle = angle;
+        walkAligned = Double.isFinite(angle);
+        walkWallStatus = registration == null ? WallRegistration.Status.UNCERTAIN : registration.status;
     }
 
     private void measurePressed() {

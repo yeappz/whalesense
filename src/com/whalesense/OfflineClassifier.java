@@ -2,8 +2,8 @@
 package com.whalesense;
 
 import android.content.Context;
-import com.eluga.wavelab.NearbySoundModel;
-import com.eluga.wavelab.SoundCategories;
+import com.whalesense.audio.NearbySoundModel;
+import com.whalesense.audio.SoundCategories;
 import java.io.BufferedReader;
 import java.io.DataInputStream;
 import java.io.FileNotFoundException;

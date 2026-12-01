@@ -51,6 +51,18 @@ public final class WallRegistrationCheck {
         require(!ambiguous.aligned && ambiguous.angleRadians == 0 && ambiguous.angleSpreadDegrees > 20,
                 "distinct plausible angle clusters withhold registration");
         require(!registration(25).aligned, "a solution forced to the search bound remains uncertain");
+        double[] shortWall = {-.2,-1.2,.2,-1.2};
+        require(fit(PATH_X, PATH_Y, new double[]{0,4}, new double[]{5,6}, new double[]{.7,.7}, shortWall).status
+                == WallRegistration.Status.OUT_OF_REACH, "short echoes far from the anchor cannot reach it at any heading");
+        require(fit(PATH_X, PATH_Y, new double[]{0}, new double[]{0}, new double[]{1.2}, shortWall).status
+                == WallRegistration.Status.UNCERTAIN, "one compatible origin echo has no bearing");
+        WallRegistration.OriginEcho origin = new WallRegistration.OriginEcho();
+        require(Double.isNaN(origin.offer(8_000_000_000L, 1.2, Double.NaN, new double[]{1.18})), "late first ping");
+        require(Double.isNaN(origin.offer(8_050_000_000L, 1.2, 1.18, null)), "duplicate ping");
+        require(origin.offer(8_500_000_000L, 1.2, 1.19, null) == 1.19, "late trusted range can confirm after warm-up");
+        origin.clear();
+        require(Double.isNaN(origin.offer(9_000_000_000L, 1.2, Double.NaN, new double[]{1.11,1.28})), "competing peaks");
+        require(Double.isNaN(origin.offer(9_450_000_000L, 1.2, 1.2, null)), "ambiguous ping cannot corroborate a return");
 
         double[] throughX = {0, .2, 0}, throughY = {0, -1, -2.4};
         WallRegistration.Result throughWall = fit(throughX, throughY, ECHO_X, ECHO_Y, ranges(ECHO_X, ECHO_Y, 11), WALL);

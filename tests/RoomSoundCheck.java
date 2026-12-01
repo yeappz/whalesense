@@ -1,7 +1,7 @@
 // Yeapps code
 package com.whalesense;
 
-import com.eluga.wavelab.SourceScan;
+import com.whalesense.audio.SourceScan;
 
 public final class RoomSoundCheck {
     public static void main(String[] args) {

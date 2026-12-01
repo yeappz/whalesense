@@ -1,5 +1,5 @@
 // Yeapps code
-package com.eluga.wavelab;
+package com.whalesense.audio;
 
 public final class SourceScan {
     public static final double[] X = {0, 0, .60, .60, 0};

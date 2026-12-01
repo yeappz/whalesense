@@ -1,5 +1,5 @@
 // Yeapps code
-package com.eluga.wavelab;
+package com.whalesense.audio;
 import java.util.*;
 
 public final class SoundCategories {
