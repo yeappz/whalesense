@@ -12,9 +12,9 @@ No camera, GPS or cloud processing is used. The reference grid is not a measured
 
 ## Latest app screenshots and video
 
-[![Watch the five-minute WhaleSense tour](docs/previews/latest/tour-cover.png)](docs/previews/latest/whalesense-male-walkthrough.mp4)
+[![Watch the five-minute WhaleSense tour](docs/previews/latest/tour-cover.png)](https://github.com/yeappz/whalesense/raw/refs/heads/main/docs/previews/latest/whalesense-male-walkthrough.mp4)
 
-**[Watch the five-minute tour](docs/previews/latest/whalesense-male-walkthrough.mp4)** — YEAPPS opening and logo, male US English synthesized narration, short synchronized on-screen captions, viewport replay, and annotated actual Android screenshots. It explains the original idea, current features, limitations, and planned improvements. [Download subtitles](docs/previews/latest/whalesense-walkthrough.en-US.srt).
+**[Play or download the five-minute tour](https://github.com/yeappz/whalesense/raw/refs/heads/main/docs/previews/latest/whalesense-male-walkthrough.mp4)** — YEAPPS opening and logo, male US English synthesized narration, short synchronized on-screen captions, viewport replay, and annotated actual Android screenshots. It explains the original idea, current features, limitations, and planned improvements. [Download subtitles](docs/previews/latest/whalesense-walkthrough.en-US.srt).
 
 The latest captured screen is Idle and shows 78 steps and 1,698 echo cells. Its displayed Left 16.7 m is unverified. The tour does not demonstrate verified objects, safe navigation, or a reconstructed room. No new scan was run for this video.
 
@@ -22,7 +22,7 @@ The latest captured screen is Idle and shows 78 steps and 1,698 echo cells. Its 
 | --- | --- |
 | <img src="docs/previews/latest/latest-map.png" width="300" alt="Latest Android screen with a visible estimated trail and echo cells"> | <img src="docs/previews/latest/recording.png" width="300" alt="Earlier Android recording screen"> |
 
-[Short branded viewport clip](docs/previews/latest/yeapps-whalesense.mp4) · [Alternate map view](docs/previews/latest/map-view.png)
+[Alternate map view](docs/previews/latest/map-view.png)
 
 These are Android 8.1 captures of version 1.35, not Android 17 or iOS runtime screenshots. The walkthrough combines annotated captures with repeated viewport rotation footage; it does not represent five minutes of new scanning. System status details were cropped. No microphone audio, raw scans, signing material, or test files are included in this media update.
 
