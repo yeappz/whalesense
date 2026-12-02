@@ -10,7 +10,23 @@ iOS 1.35 uses the existing native audio and shared Java acoustic core, with a Sc
 
 No camera, GPS or cloud processing is used. The reference grid is not a measured floor. Step distance and heading remain estimates.
 
-## App previews
+## Latest app screenshots and video
+
+[![Watch the five-minute WhaleSense tour](docs/previews/latest/tour-cover.png)](docs/previews/latest/whalesense-five-minute-tour.mp4)
+
+**[Watch the five-minute tour](docs/previews/latest/whalesense-five-minute-tour.mp4)** — YEAPPS opening and logo, US English synthesized narration, embedded English subtitles, and annotated actual Android screenshots. It explains the original idea, current features, limitations, and planned improvements. [Download subtitles](docs/previews/latest/whalesense-tour.en-US.srt).
+
+The latest captured screen is Idle and shows 78 steps and 1,698 echo cells. Its displayed Left 16.7 m is unverified. The tour does not demonstrate verified objects, safe navigation, or a reconstructed room. No new scan was run for this video.
+
+| Latest displayed path | Earlier recording view |
+| --- | --- |
+| <img src="docs/previews/latest/latest-map.png" width="300" alt="Latest Android screen with a visible estimated trail and echo cells"> | <img src="docs/previews/latest/recording.png" width="300" alt="Earlier Android recording screen"> |
+
+[Short branded viewport clip](docs/previews/latest/yeapps-whalesense.mp4) · [Alternate map view](docs/previews/latest/map-view.png)
+
+These are Android 8.1 captures of version 1.35, not Android 17 or iOS runtime screenshots. The video uses annotated still captures; the short clip shows viewport rotation. System status details were cropped. No microphone audio, raw scans, signing material, or test files are included in this media update.
+
+## Earlier previews
 
 [![YEAPPS WhaleSense video cover](docs/examples/measured-walk/yeapps-cover.jpg)](docs/examples/measured-walk/README.md)
 
