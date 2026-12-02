@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 final class WalkTrace {
-    static final int LIMIT = 128;
+    static final int LIMIT = 4096;
     private static final int PENDING_LIMIT = 8, POSE_LIMIT = 32;
     private static final long CALLBACK_AGE = 1_750_000_000L, PLACEMENT_AGE = 2_750_000_000L;
     private static final long MIN_LEG = 280_000_000L, MAX_LEG = 1_250_000_000L;

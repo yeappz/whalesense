@@ -27,6 +27,10 @@ ios/*.xcodeproj/
 *.trace
 *.jsonl
 saved-walk*.json
+*.wsr
+*.wsj
+walk-review/
+saved-walks/
 *.dpapi
 measured-walk/
 test-history/

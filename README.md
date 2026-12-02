@@ -1,14 +1,14 @@
 # WhaleSense
 
-Offline acoustic ranging and room mapping for Android and iOS. The map displays measured ranges and walking estimates. Start and Stop control the microphone and sonar.
+Offline acoustic ranging with a 3D echo view and estimated walking trail.
 
-The dashed line and open ring predict the next return from a mapped wall. A filled marker shows a recent matching echo. Each accepted return adjusts the wall a fraction of the measured difference. Echoes with uncertain direction stay unplaced.
+## Current sources
 
-Tap **Start** to map, then **Stop** to save the walking path and fitted walls on the phone. The latest completed walk replaces the previous walk. Coordinates are relative to the starting point. Wall heights in the view are illustrative.
+Android 1.35 uses the Kotlin implementation in `android/src/main`, with EchoNet, a relative 1 m grid, heading marker, and Start/Stop recording. Stop flushes the recording and creates a second app-private copy. The latest saved recording reopens on launch. Long trails retain their starting point when display samples are reduced. Echo cells are hypotheses, not verified objects or a navigation guarantee.
 
-A possible doorway marker requires two aligned wall segments, repeated longer returns in the gap, and a recorded crossing. A possible desk/table marker requires four independently supported sides of a furniture-sized rectangle with echoes taken from outside it. These are shape hypotheses. A single-height scan cannot determine the object's height or distinguish a desk from a table or cabinet.
+iOS 1.35 uses the existing native audio and shared Java acoustic core, with a SceneKit view, camera controls, complete stored paths, per-walk snapshots and automatic checkpoints. It does not yet use the Android EchoNet pipeline. The Java core checks pass; the Objective-C/SceneKit app requires compilation and runtime validation in Xcode on macOS.
 
-The 3D and model checklist tracks field validation, motion drift and offline sound classification on both platforms. [Roadmap](ROADMAP.md)
+No camera, GPS or cloud processing is used. The reference grid is not a measured floor. Step distance and heading remain estimates.
 
 ## App previews
 
@@ -26,7 +26,7 @@ Illustrated interface previews using synthetic measurements. The Android view sh
 
 ## Android
 
-Open the android directory in Android Studio with SDK platform 37 installed, or run Gradle 9.3.1 from that directory with JDK 17.
+Open the android directory in Android Studio with SDK platform 37.2 and build tools 37.0.0 installed, or run Gradle 9.8.2 from that directory with JDK 21. The application targets API 37 and supports API 27 onward.
 
     gradle assembleDebug
     gradle bundleRelease

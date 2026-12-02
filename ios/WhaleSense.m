@@ -12,11 +12,7 @@ static NSArray *numbers(IOSDoubleArray *values) {
     return result;
 }
 
-@interface RoomView : UIView
-@property(nonatomic,copy) NSDictionary *scan;
-@property(nonatomic) BOOL listening;
-@end
-
+#import "RoomView.h"
 static NSArray *objectMarkers(ComWhalesenseScanSession *session) {
     NSMutableArray *list = [NSMutableArray array];
     for (int i=0; i<session.objectCount; i++) {
@@ -24,150 +20,6 @@ static NSArray *objectMarkers(ComWhalesenseScanSession *session) {
     }
     return list;
 }
-
-static BOOL isFurnitureSide(NSArray *objects, double ax, double ay, double bx, double by) {
-    for (NSDictionary *object in objects) {
-        NSArray *p = object[@"outline"];
-        if (p.count != 8) continue;
-        for (NSUInteger i = 0; i < 8; i += 2) {
-            NSUInteger j = (i + 2) % 8;
-            double x = [p[i] doubleValue], y = [p[i+1] doubleValue];
-            double u = [p[j] doubleValue], v = [p[j+1] doubleValue];
-            if ((hypot(ax-x,ay-y) <= .18 && hypot(bx-u,by-v) <= .18)
-                    || (hypot(bx-x,by-y) <= .18 && hypot(ax-u,ay-v) <= .18)) return YES;
-        }
-    }
-    return NO;
-}
-
-@implementation RoomView
-- (void)drawRect:(CGRect)rect {
-    NSArray *xs = self.scan[@"x"], *ys = self.scan[@"y"], *walls = self.scan[@"walls"];
-    double extent = 3;
-    for (NSNumber *n in xs) extent = MAX(extent, fabs(n.doubleValue)+2);
-    for (NSNumber *n in ys) extent = MAX(extent, fabs(n.doubleValue)+2);
-    for (NSNumber *n in walls) extent = MAX(extent, fabs(n.doubleValue)+1);
-    double x = [xs.lastObject doubleValue], y = [ys.lastObject doubleValue];
-    for (NSNumber *r in self.scan[@"ranges"]) extent = MAX(extent, MAX(fabs(x),fabs(y))+r.doubleValue);
-    CGRect plot = UIEdgeInsetsInsetRect(self.bounds, UIEdgeInsetsMake(64, 0, 44, 0));
-    if (CGRectIsEmpty(plot)) return;
-    CGFloat scale = MIN(plot.size.width*.45, plot.size.height*.39)/extent;
-    CGContextRef c = UIGraphicsGetCurrentContext();
-    CGContextSaveGState(c);
-    CGContextClipToRect(c,plot);
-    CGContextTranslateCTM(c, CGRectGetMidX(plot), CGRectGetMidY(plot));
-    CGContextScaleCTM(c, scale, -scale*.70);
-    CGContextSetLineWidth(c, 1/scale);
-    CGContextSetRGBStrokeColor(c, .09,.18,.23,1);
-    for (int i = -ceil(extent); i <= ceil(extent); i++) {
-        CGContextMoveToPoint(c,i,-extent); CGContextAddLineToPoint(c,i,extent);
-        CGContextMoveToPoint(c,-extent,i); CGContextAddLineToPoint(c,extent,i);
-    }
-    CGContextStrokePath(c);
-    CGContextSetLineWidth(c, 2/scale);
-    CGContextSetRGBStrokeColor(c,.30,.65,.85,.9);
-    for (NSUInteger i=0; i<MIN(xs.count,ys.count); i++) {
-        CGPoint p = CGPointMake([xs[i] doubleValue],[ys[i] doubleValue]);
-        if (i==0) CGContextMoveToPoint(c,p.x,p.y); else CGContextAddLineToPoint(c,p.x,p.y);
-    }
-    CGContextStrokePath(c);
-    CGContextSetRGBFillColor(c,.51,.67,.86,1);
-    for (NSUInteger i=0;i<MIN(xs.count,ys.count);i++) {
-        double radius=2/scale;
-        CGContextFillEllipseInRect(c,CGRectMake([xs[i] doubleValue]-radius,[ys[i] doubleValue]-radius,2*radius,2*radius));
-    }
-    CGContextSetRGBStrokeColor(c,.30,.92,.82,1);
-    for (NSNumber *r in self.scan[@"ranges"]) {
-        double d=r.doubleValue;
-        CGContextStrokeEllipseInRect(c,CGRectMake(x-d,y-d,2*d,2*d));
-    }
-    for (NSUInteger i=0;i+3<walls.count;i+=4) {
-        double a=[walls[i] doubleValue], b=[walls[i+1] doubleValue];
-        double e=[walls[i+2] doubleValue], f=[walls[i+3] doubleValue];
-        if (isFurnitureSide(self.scan[@"objects"],a,b,e,f)) continue;
-        CGContextMoveToPoint(c,a,b); CGContextAddLineToPoint(c,e,f);
-        CGContextAddLineToPoint(c,e,f+.4); CGContextAddLineToPoint(c,a,b+.4); CGContextClosePath(c);
-        CGContextSetRGBFillColor(c,.22,.70,.80,.24); CGContextDrawPath(c,kCGPathFillStroke);
-    }
-    CGContextSetRGBFillColor(c,.8,1,1,1);
-    CGContextFillEllipseInRect(c,CGRectMake(x-4/scale,y-4/scale,8/scale,8/scale));
-    NSArray *prediction = self.listening ? self.scan[@"forecast"] : nil;
-    if (prediction.count >= 5) {
-        double hx = [prediction[2] doubleValue], hy = [prediction[3] doubleValue];
-        CGFloat dash[] = {5/scale, 4/scale}, radius = 7/scale;
-        if (prediction.count == 8) CGContextSetRGBStrokeColor(c,.34,.94,.86,1);
-        else CGContextSetRGBStrokeColor(c,.60,.80,1,1);
-        CGContextSetLineDash(c,0,dash,2);
-        CGContextMoveToPoint(c,[prediction[0] doubleValue],[prediction[1] doubleValue]);
-        CGContextAddLineToPoint(c,hx,hy);
-        CGContextStrokePath(c);
-        CGContextSetLineDash(c,0,NULL,0);
-        CGContextStrokeEllipseInRect(c,CGRectMake(hx-radius,hy-radius,2*radius,2*radius));
-        if (prediction.count == 8) {
-            CGContextSetRGBFillColor(c,.34,.94,.86,1);
-            CGContextFillEllipseInRect(c,CGRectMake([prediction[6] doubleValue]-radius/2,
-                    [prediction[7] doubleValue]-radius/2,radius,radius));
-        }
-    }
-    CGContextRestoreGState(c);
-    CGContextSaveGState(c);
-    CGContextClipToRect(c,plot);
-    UIColor *violet = [UIColor colorWithRed:.83 green:.74 blue:1 alpha:1];
-    for (NSDictionary *marker in self.scan[@"objects"]) {
-        NSArray *outline = marker[@"outline"];
-        if (outline.count != 4 && outline.count != 8) continue;
-        CGPoint mid = CGPointZero;
-        UIBezierPath *shape = [UIBezierPath bezierPath];
-        UIBezierPath *symbol = [UIBezierPath bezierPath], *risers = [UIBezierPath bezierPath];
-        CGFloat lift = outline.count == 8 ? 17 : 29;
-        for (NSUInteger i=0; i<outline.count; i+=2) {
-            CGPoint p = CGPointMake(CGRectGetMidX(plot)+scale*[outline[i] doubleValue],
-                    CGRectGetMidY(plot)-scale*.70*[outline[i+1] doubleValue]);
-            if (i==0) [shape moveToPoint:p]; else [shape addLineToPoint:p];
-            CGPoint top = CGPointMake(p.x,p.y-lift);
-            if (i==0) [symbol moveToPoint:top]; else [symbol addLineToPoint:top];
-            [risers moveToPoint:p]; [risers addLineToPoint:top];
-            mid.x += p.x*2/outline.count; mid.y += p.y*2/outline.count;
-        }
-        if (outline.count==8) {
-            [shape closePath]; [symbol closePath];
-            [[violet colorWithAlphaComponent:.30] setFill]; [symbol fill];
-        }
-        [violet setStroke]; risers.lineWidth=1.5; [risers stroke];
-        symbol.lineWidth=2; [symbol stroke];
-        CGFloat dashes[]={4,3};
-        [shape setLineDash:dashes count:2 phase:0]; shape.lineWidth=2; [violet setStroke]; [shape stroke];
-        NSString *name=marker[@"label"];
-        NSDictionary *attr=@{NSFontAttributeName:[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold],
-            NSForegroundColorAttributeName:violet, NSBackgroundColorAttributeName:self.backgroundColor};
-        CGSize size=[name sizeWithAttributes:attr];
-        [name drawAtPoint:CGPointMake(MAX(CGRectGetMinX(plot),MIN(CGRectGetMaxX(plot)-size.width,mid.x-size.width/2)),
-                MAX(CGRectGetMinY(plot),mid.y-size.height-lift-6)) withAttributes:attr];
-    }
-    CGContextRestoreGState(c);
-    NSMutableArray *labels=[NSMutableArray array];
-    for (NSNumber *r in self.scan[@"ranges"]) [labels addObject:[NSString stringWithFormat:@"%.2f m",r.doubleValue]];
-    NSString *measurements=[labels componentsJoinedByString:@"   "];
-    if (prediction.count >= 5) {
-        measurements = [NSString stringWithFormat:@"Expected %.2f m",[prediction[4] doubleValue]];
-        if (prediction.count == 8) measurements = [measurements stringByAppendingFormat:@" · Matched %.2f m",[prediction[5] doubleValue]];
-    }
-    NSString *status = self.listening ? (labels.count ? @"Live ranges" : @"Listening for echoes")
-                                      : (self.scan ? @"Saved scan" : @"Ready");
-    if (xs.count > 1 && self.scan[@"objects"]) {
-        NSUInteger count = [self.scan[@"objects"] count];
-        status = [status stringByAppendingFormat:@" · %lu possible object%@",(unsigned long)count,count==1?@"":@"s"];
-    }
-    UIColor *muted = [UIColor colorWithRed:.62 green:.74 blue:.78 alpha:1];
-    UIColor *mint = [UIColor colorWithRed:.34 green:.94 blue:.86 alpha:1];
-    [@"Sonar map" drawAtPoint:CGPointMake(8,4) withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:22], NSForegroundColorAttributeName:UIColor.whiteColor}];
-    [status drawAtPoint:CGPointMake(8,35) withAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:15], NSForegroundColorAttributeName:muted}];
-    [measurements drawInRect:CGRectMake(8,CGRectGetMaxY(plot)+6,self.bounds.size.width-16,38)
-              withAttributes:@{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightMedium], NSForegroundColorAttributeName:mint}];
-    self.accessibilityLabel=[NSString stringWithFormat:@"Sonar map. %@. %@",status,measurements];
-    for (NSDictionary *marker in self.scan[@"objects"]) self.accessibilityLabel=[self.accessibilityLabel stringByAppendingFormat:@". %@",marker[@"label"]];
-}
-@end
 
 @interface Scanner : UIViewController
 @end
@@ -177,8 +29,19 @@ static void saveScan(NSDictionary *scan) {
     NSMutableDictionary *saved = [scan mutableCopy];
     [saved removeObjectForKey:@"forecast"];
     NSUserDefaults *prefs = [NSUserDefaults standardUserDefaults];
-    NSDictionary *previous = [prefs dictionaryForKey:@"room"];
-    if ([saved[@"x"] count] > 1 || [previous[@"x"] count] <= 1) [prefs setObject:saved forKey:@"room"];
+    [prefs setObject:saved forKey:@"room"];
+    NSURL *base=[[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSURL *folder=[base URLByAppendingPathComponent:@"Walks" isDirectory:YES];
+    NSError *error=nil;
+    if(![[NSFileManager defaultManager] createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:@{NSFileProtectionKey:NSFileProtectionCompleteUntilFirstUserAuthentication} error:&error])return;
+    [folder setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
+    NSString *identifier=saved[@"id"];
+    if(!identifier.length)identifier=NSUUID.UUID.UUIDString;
+    NSData *data=[NSJSONSerialization dataWithJSONObject:saved options:0 error:&error];
+    if(data){
+        [data writeToURL:[folder URLByAppendingPathComponent:[identifier stringByAppendingPathExtension:@"json"]] options:NSDataWritingAtomic error:&error];
+        [data writeToURL:[folder URLByAppendingPathComponent:@"latest.json"] options:NSDataWritingAtomic error:&error];
+    }
 }
 
 @implementation Scanner {
@@ -191,12 +54,17 @@ static void saveScan(NSDictionary *scan) {
     NSOperationQueue *_work;
     NSUInteger _generation;
     BOOL _running, _armed;
+    NSString *_scanID;
+    double _heading, _lastCheckpoint;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor=[UIColor colorWithRed:.035 green:.075 blue:.105 alpha:1];
     _map=[RoomView new]; _map.isAccessibilityElement=YES; _map.backgroundColor=self.view.backgroundColor;
     _map.scan=[[NSUserDefaults standardUserDefaults] dictionaryForKey:@"room"];
+    NSURL *base=[[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    NSData *saved=[NSData dataWithContentsOfURL:[base URLByAppendingPathComponent:@"Walks/latest.json"]];
+    if(saved){id scan=[NSJSONSerialization JSONObjectWithData:saved options:0 error:nil];if([scan isKindOfClass:NSDictionary.class])_map.scan=scan;}
     _toggle=[UIButton buttonWithType:UIButtonTypeSystem];
     _toggle.configuration=[UIButtonConfiguration filledButtonConfiguration];
     _toggle.tintColor=[UIColor colorWithRed:.10 green:.48 blue:.46 alpha:1];
@@ -235,11 +103,13 @@ static void saveScan(NSDictionary *scan) {
     _session = nil;
     if (finished) {
         saveScan(_map.scan);
+        NSString *identifier=_scanID;
+        double heading=_heading;
         NSUInteger stopped = _generation;
         jlong end = (jlong)(CACurrentMediaTime()*1e9);
         [_work addOperationWithBlock:^{
             [finished settleWithLong:end];
-            NSDictionary *last = @{@"x":numbers(finished.pathX), @"y":numbers(finished.pathY),
+            NSDictionary *last = @{@"id":identifier,@"heading":@(heading),@"x":numbers(finished.pathX), @"y":numbers(finished.pathY),
                     @"walls":numbers(finished.segments), @"ranges":numbers([finished rangesWithLong:end]), @"objects":objectMarkers(finished)};
             dispatch_async(dispatch_get_main_queue(), ^{
                 saveScan(last);
@@ -268,6 +138,7 @@ static void saveScan(NSDictionary *scan) {
     }];
 }
 - (void)begin:(NSUInteger)ticket {
+    _scanID=NSUUID.UUID.UUIDString; _lastCheckpoint=0; _heading=0;
     AVAudioSession *audio=[AVAudioSession sharedInstance]; NSError *error=nil;
     if (![audio setCategory:AVAudioSessionCategoryPlayAndRecord mode:AVAudioSessionModeMeasurement
                     options:AVAudioSessionCategoryOptionDefaultToSpeaker error:&error] ||
@@ -293,6 +164,7 @@ static void saveScan(NSDictionary *scan) {
     for (int i=0;i<pulse.length;i++) tone.floatChannelData[0][i]=[pulse shortAtIndex:i]/32768.f;
     [_engine attachNode:_player]; [_engine connect:_player to:_engine.mainMixerNode format:mono];
     NSOperationQueue *work=_work;
+    NSString *identifier=_scanID;
     int window=session.window;
     NSMutableData *storage=[NSMutableData dataWithLength:window*sizeof(int16_t)];
     __block int cursor=0, skip=0;
@@ -316,11 +188,15 @@ static void saveScan(NSDictionary *scan) {
             [work addOperationWithBlock:^{
                 IOSShortArray *pcm=[IOSShortArray arrayWithShorts:(const jshort *)copy.bytes count:window];
                 [session captureWithShortArray:pcm withLong:stamp];
-                NSDictionary *map=@{@"x":numbers(session.pathX),@"y":numbers(session.pathY),
+                NSDictionary *map=@{@"id":identifier,@"heading":@(self->_heading),@"x":numbers(session.pathX),@"y":numbers(session.pathY),
                     @"walls":numbers(session.segments),@"ranges":numbers([session rangesWithLong:stamp+360000000]),
                     @"forecast":numbers([session forecastWithLong:stamp+360000000]), @"objects":objectMarkers(session)};
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    if(ticket==self->_generation) { self->_map.scan=map; [self->_map setNeedsDisplay]; }
+                    if(ticket==self->_generation) {
+                        self->_map.scan=map; [self->_map setNeedsDisplay];
+                        double now=CACurrentMediaTime();
+                        if(now-self->_lastCheckpoint>=2){self->_lastCheckpoint=now;[work addOperationWithBlock:^{saveScan(map);}];}
+                    }
                 });
             }];
         }
@@ -339,6 +215,7 @@ static void saveScan(NSDictionary *scan) {
                 CMAcceleration a=m.userAcceleration,g=m.gravity;
                 double yaw=m.attitude.yaw;
                 if(!isfinite(origin)) origin=yaw;
+                self->_heading=remainder((origin-yaw)*180/M_PI,360);
                 double vertical=-9.80665*(a.x*g.x+a.y*g.y+a.z*g.z);
                 double rotation=hypot(hypot(m.rotationRate.x,m.rotationRate.y),m.rotationRate.z);
                 [session motionWithLong:(jlong)(m.timestamp*1e9) withDouble:vertical
