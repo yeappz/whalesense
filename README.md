@@ -10,7 +10,7 @@ iOS 1.35 uses the existing native audio and shared Java acoustic core, with a Sc
 
 No camera, GPS or cloud processing is used. The reference grid is not a measured floor. Step distance and heading remain estimates.
 
-## App previews
+## Earlier previews
 
 The 21-second detector demo shows a 1.50 × 0.90 m furniture footprint at 0:08 and a 0.90 m doorway at 0:17. [Watch the simulated detections](docs/previews/acoustic-objects.mp4)
 
