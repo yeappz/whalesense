@@ -9,6 +9,8 @@ targets:
     platform: iOS
     sources:
       - WhaleSense.m
+      - RoomView.h
+      - RoomView.m
       - generated
       - Assets.xcassets
     info:
@@ -24,8 +26,8 @@ targets:
     settings:
       base:
         SDKROOT: iphoneos
-        CURRENT_PROJECT_VERSION: 14
-        MARKETING_VERSION: "1.13"
+        CURRENT_PROJECT_VERSION: 36
+        MARKETING_VERSION: "1.35"
         PRODUCT_BUNDLE_IDENTIFIER: com.whalesense
         CLANG_ENABLE_OBJC_ARC: YES
         HEADER_SEARCH_PATHS: ['$(inherited)', '$(SRCROOT)/generated', '$(J2OBJC_HOME)/include']
@@ -37,6 +39,7 @@ targets:
       - sdk: AVFoundation.framework
       - sdk: CoreMotion.framework
       - sdk: QuartzCore.framework
+      - sdk: SceneKit.framework
       - sdk: Security.framework
 schemes:
   WhaleSense:
