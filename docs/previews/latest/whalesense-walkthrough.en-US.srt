@@ -1,0 +1,499 @@
+1
+00:00:00,350 --> 00:00:01,625
+What if your phone could help
+
+2
+00:00:01,625 --> 00:00:03,550
+you understand a space without taking
+
+3
+00:00:03,550 --> 00:00:05,785
+a single picture That is the
+
+4
+00:00:05,785 --> 00:00:09,800
+question behind WhaleSense It sends sound
+
+5
+00:00:09,800 --> 00:00:12,470
+listens for returning echoes and combines
+
+6
+00:00:12,470 --> 00:00:15,165
+them with motion estimates Let me
+
+7
+00:00:15,165 --> 00:00:16,685
+show you what the app displays
+
+8
+00:00:16,685 --> 00:00:19,505
+today what those marks actually mean
+
+9
+00:00:19,505 --> 00:00:20,690
+and where we want to take
+
+10
+00:00:20,690 --> 00:00:22,079
+it next
+
+11
+00:00:25,350 --> 00:00:27,865
+WhaleSense started with a simple idea
+
+12
+00:00:27,865 --> 00:00:30,610
+make sound visible Hearing a return
+
+13
+00:00:30,610 --> 00:00:33,440
+is one thing Placing it correctly
+
+14
+00:00:33,440 --> 00:00:35,595
+in a room is much harder
+
+15
+00:00:35,595 --> 00:00:37,375
+So the project grew from listening
+
+16
+00:00:37,375 --> 00:00:39,230
+and ranging into a three dimensional
+
+17
+00:00:39,230 --> 00:00:41,165
+view with a trail for movement
+
+18
+00:00:41,165 --> 00:00:44,150
+and points for acoustic returns This
+
+19
+00:00:44,150 --> 00:00:46,460
+is still an experimental mapper not
+
+20
+00:00:46,460 --> 00:00:48,900
+a finished navigation system
+
+21
+00:00:50,350 --> 00:00:51,825
+Here is the latest screen from
+
+22
+00:00:51,825 --> 00:00:54,320
+the phone It shows seventy eight
+
+23
+00:00:54,320 --> 00:00:56,310
+steps and one thousand six hundred
+
+24
+00:00:56,310 --> 00:00:58,955
+ninety eight echo cells The app
+
+25
+00:00:58,955 --> 00:01:00,935
+is idle and the displayed trail
+
+26
+00:01:00,935 --> 00:01:03,310
+is still visible This is real
+
+27
+00:01:03,310 --> 00:01:05,164
+interface footage and a saved screen
+
+28
+00:01:05,164 --> 00:01:08,180
+view We are exploring that view
+
+29
+00:01:08,180 --> 00:01:09,745
+not pretending this video is a
+
+30
+00:01:09,745 --> 00:01:11,480
+new live scan
+
+31
+00:01:15,350 --> 00:01:17,740
+Look at the connected line That
+
+32
+00:01:17,740 --> 00:01:19,285
+is the estimated path through the
+
+33
+00:01:19,285 --> 00:01:21,405
+scene It gives you a way
+
+34
+00:01:21,405 --> 00:01:22,700
+to follow the motion that the
+
+35
+00:01:22,700 --> 00:01:25,050
+app recorded But it is not
+
+36
+00:01:25,050 --> 00:01:27,500
+a surveyed route Step length and
+
+37
+00:01:27,500 --> 00:01:30,400
+heading errors can accumulate The goal
+
+38
+00:01:30,400 --> 00:01:32,370
+is to keep that trail stable
+
+39
+00:01:32,370 --> 00:01:34,590
+preserve it and improve its alignment
+
+40
+00:01:34,590 --> 00:01:37,060
+with repeated acoustic evidence
+
+41
+00:01:40,350 --> 00:01:41,660
+Now look at the clusters of
+
+42
+00:01:41,660 --> 00:01:44,319
+points These are echo cells in
+
+43
+00:01:44,319 --> 00:01:47,005
+the map Repeated returns can build
+
+44
+00:01:47,005 --> 00:01:49,270
+a cluster which is useful evidence
+
+45
+00:01:49,270 --> 00:01:51,980
+to investigate But a cluster is
+
+46
+00:01:51,980 --> 00:01:53,685
+not automatically a table or a
+
+47
+00:01:53,685 --> 00:01:56,755
+wall We need consistent measurements from
+
+48
+00:01:56,755 --> 00:01:59,920
+different positions before drawing a surface
+
+49
+00:01:59,920 --> 00:02:01,955
+Naming an object requires even more
+
+50
+00:02:01,955 --> 00:02:04,750
+evidence than estimating its distance
+
+51
+00:02:05,350 --> 00:02:06,540
+When you turn or tilt the
+
+52
+00:02:06,540 --> 00:02:09,190
+phone its motion sensors help describe
+
+53
+00:02:09,190 --> 00:02:12,445
+the device orientation That matters because
+
+54
+00:02:12,445 --> 00:02:15,215
+the map needs a consistent reference
+
+55
+00:02:15,215 --> 00:02:16,685
+It does not mean every echo
+
+56
+00:02:16,685 --> 00:02:18,320
+arrives from the direction the phone
+
+57
+00:02:18,320 --> 00:02:20,955
+is pointing A microphone can hear
+
+58
+00:02:20,955 --> 00:02:24,695
+reflections from several directions Separating those
+
+59
+00:02:24,695 --> 00:02:26,565
+possibilities is one of the central
+
+60
+00:02:26,565 --> 00:02:29,260
+challenges we still need to solve
+
+61
+00:02:30,350 --> 00:02:32,044
+The latest screen also shows a
+
+62
+00:02:32,044 --> 00:02:34,040
+left distance of sixteen point seven
+
+63
+00:02:34,040 --> 00:02:37,480
+meters That value is not verified
+
+64
+00:02:37,480 --> 00:02:38,735
+so I would not present it
+
+65
+00:02:38,735 --> 00:02:41,780
+as a confirmed obstacle Blank fields
+
+66
+00:02:41,780 --> 00:02:43,044
+do not mean the space is
+
+67
+00:02:43,044 --> 00:02:46,275
+clear either The next improvement is
+
+68
+00:02:46,275 --> 00:02:47,730
+to make each range easier to
+
+69
+00:02:47,730 --> 00:02:50,200
+trust with consistency checks and a
+
+70
+00:02:50,200 --> 00:02:52,135
+clear indication when the evidence is
+
+71
+00:02:52,135 --> 00:02:53,240
+weak
+
+72
+00:02:55,350 --> 00:02:56,995
+The recording system is there so
+
+73
+00:02:56,995 --> 00:02:58,985
+a useful session does not disappear
+
+74
+00:02:58,985 --> 00:03:01,810
+when the app closes Current Android
+
+75
+00:03:01,810 --> 00:03:03,490
+source saves a session and keeps
+
+76
+00:03:03,490 --> 00:03:06,235
+another private copy That lets us
+
+77
+00:03:06,235 --> 00:03:09,410
+replay measurements investigate problems and improve
+
+78
+00:03:09,410 --> 00:03:11,210
+the processing without asking you to
+
+79
+00:03:11,210 --> 00:03:13,680
+repeat the same walk The public
+
+80
+00:03:13,680 --> 00:03:16,110
+video contains screen views not the
+
+81
+00:03:16,110 --> 00:03:18,389
+raw microphone recording or private session
+
+82
+00:03:18,389 --> 00:03:19,750
+files
+
+83
+00:03:20,350 --> 00:03:21,600
+Here is the next step we
+
+84
+00:03:21,600 --> 00:03:24,185
+are working toward Use the current
+
+85
+00:03:24,185 --> 00:03:25,695
+map to predict where a return
+
+86
+00:03:25,695 --> 00:03:28,560
+should appear Compare that prediction with
+
+87
+00:03:28,560 --> 00:03:30,900
+the next measured echo If they
+
+88
+00:03:30,900 --> 00:03:34,514
+agree consistently refine the surface If
+
+89
+00:03:34,514 --> 00:03:37,140
+they disagree keep the uncertainty visible
+
+90
+00:03:37,140 --> 00:03:38,800
+instead of forcing a wall into
+
+91
+00:03:38,800 --> 00:03:41,930
+the scene This is planned behavior
+
+92
+00:03:41,930 --> 00:03:43,835
+not a result demonstrated by these
+
+93
+00:03:43,835 --> 00:03:45,200
+pictures
+
+94
+00:03:45,350 --> 00:03:46,930
+From there the aim is to
+
+95
+00:03:46,930 --> 00:03:49,710
+turn repeated well supported returns into
+
+96
+00:03:49,710 --> 00:03:52,700
+surface patches A possible wall should
+
+97
+00:03:52,700 --> 00:03:54,670
+grow from evidence not from a
+
+98
+00:03:54,670 --> 00:03:57,560
+decorative block A doorway or table
+
+99
+00:03:57,560 --> 00:04:00,885
+needs a stronger geometric explanation We
+
+100
+00:04:00,885 --> 00:04:03,460
+also need better motion correction so
+
+101
+00:04:03,460 --> 00:04:04,960
+those patches stay in the same
+
+102
+00:04:04,960 --> 00:04:07,435
+place as the phone moves That
+
+103
+00:04:07,435 --> 00:04:09,830
+is what makes the mapping useful
+
+104
+00:04:10,350 --> 00:04:11,615
+The screen you have seen is
+
+105
+00:04:11,615 --> 00:04:14,270
+from Android eight point one There
+
+106
+00:04:14,270 --> 00:04:16,565
+is also Android seventeen source work
+
+107
+00:04:16,565 --> 00:04:19,904
+and an iOS implementation in progress
+
+108
+00:04:19,904 --> 00:04:22,000
+Those platforms need their own runtime
+
+109
+00:04:22,000 --> 00:04:24,930
+checks The iOS version does not
+
+110
+00:04:24,930 --> 00:04:28,100
+yet match the Android EchoNet pipeline
+
+111
+00:04:28,100 --> 00:04:30,570
+The plan is a consistent experience
+
+112
+00:04:30,570 --> 00:04:32,370
+with a simple capture control and
+
+113
+00:04:32,370 --> 00:04:34,695
+results that clearly separate measurements from
+
+114
+00:04:34,695 --> 00:04:36,000
+guesses
+
+115
+00:04:35,350 --> 00:04:37,505
+That is WhaleSense an effort to
+
+116
+00:04:37,505 --> 00:04:39,435
+turn sound and motion into useful
+
+117
+00:04:39,435 --> 00:04:42,890
+spatial evidence Today it can display
+
+118
+00:04:42,890 --> 00:04:46,095
+an estimated trail and acoustic cells
+
+119
+00:04:46,095 --> 00:04:48,705
+Next comes more reliable ranging better
+
+120
+00:04:48,705 --> 00:04:51,640
+direction and surfaces supported by repeated
+
+121
+00:04:51,640 --> 00:04:55,785
+measurements Until those capabilities are validated
+
+122
+00:04:55,785 --> 00:04:56,985
+it is not a safe guide
+
+123
+00:04:56,985 --> 00:04:59,650
+through an unfamiliar dark area The
+
+124
+00:04:59,650 --> 00:05:01,755
+goal is simple make every point
+
+125
+00:05:01,755 --> 00:05:03,390
+earn its place
