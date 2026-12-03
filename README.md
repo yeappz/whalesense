@@ -2,13 +2,31 @@
 
 Offline acoustic ranging with a 3D echo view and estimated walking trail.
 
+## Hugging Face model preview
+
+[WhaleSense-EchoNet on Hugging Face](https://huggingface.co/yeapps/WhaleSense-EchoNet)
+
+The preview package contains a model card and a local inference example. Weights and evaluation measurements are reserved for a later release. Access depends on the repository visibility; this is not a public weights-release announcement.
+
 ## Current sources
 
-Android 1.35 uses the Kotlin implementation in `android/src/main`, with EchoNet, a relative 1 m grid, heading marker, and Start/Stop recording. Stop flushes the recording and creates a second app-private copy. The latest saved recording reopens on launch. Long trails retain their starting point when display samples are reduced. Echo cells are hypotheses, not verified objects or a navigation guarantee.
+Android 1.37 source uses the Kotlin implementation in `android/src/main`, with EchoNet, a relative 1 m grid, heading marker, and Start/Stop recording. Stop flushes the recording and creates a second app-private copy. The latest saved recording reopens on launch. Long trails retain their starting point when display samples are reduced. Echo cells are hypotheses, not verified objects or a navigation guarantee.
 
-iOS 1.35 uses the existing native audio and shared Java acoustic core, with a SceneKit view, camera controls, complete stored paths, per-walk snapshots and automatic checkpoints. It does not yet use the Android EchoNet pipeline. The Java core checks pass; the Objective-C/SceneKit app requires compilation and runtime validation in Xcode on macOS.
+iOS source uses the existing native audio and shared Java acoustic core, with a SceneKit view, camera controls, complete stored paths, per-walk snapshots and automatic checkpoints. It does not yet use the Android EchoNet pipeline. The Java core checks pass; the Objective-C/SceneKit app requires compilation and runtime validation in Xcode on macOS.
 
 No camera, GPS or cloud processing is used. The reference grid is not a measured floor. Step distance and heading remain estimates.
+
+### Spoken echo feedback
+
+Android 1.37 adds offline spoken echo estimates and optional vibration. Alerts require repeated consistent live ranges and are rate-limited. Valid alerts say “Echo distance approximately … meters.” Missing returns say “No reliable echo.” Brief dropouts do not erase recent consistent evidence. They do not label a safe route or infer left/right from mono audio. Sonar output is muted during feedback and its capture samples are discarded before normal sensing resumes. Voice and Vibration controls are independent. A local US English system voice is required; a network-only voice is rejected.
+
+Android source compilation and alert-policy checks pass. Voice and vibration output were confirmed on a physical Android device in the preceding build. That confirmation does not validate range accuracy or safe navigation. iOS now labels echo estimates and missing returns explicitly; spoken iOS and wearable feedback remain unimplemented. The iOS build requires Xcode validation.
+
+## Animated tour
+
+[![Watch the five-minute WhaleSense tour](docs/previews/latest/tour-cover.png)](https://github.com/yeappz/whalesense/raw/refs/heads/main/docs/previews/latest/whalesense-male-walkthrough.mp4)
+
+**[Play or download the five-minute tour](https://github.com/yeappz/whalesense/raw/refs/heads/main/docs/previews/latest/whalesense-male-walkthrough.mp4)** — YEAPPS opening and logo, male US English synthesized narration, short synchronized on-screen captions, original animated illustrations on an orange, blue and black background. It explains the original idea, current features, limitations, and planned improvements. [Download subtitles](docs/previews/latest/whalesense-walkthrough.en-US.srt).
 
 ## Earlier previews
 

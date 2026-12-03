@@ -37,6 +37,7 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
     }
     @Volatile private var running = false
     @Volatile var net: EchoNet? = null
+    @Volatile var feedbackQuiet = false
     val usingNet: Boolean get() = net != null
     private var thread: Thread? = null
 
@@ -97,7 +98,13 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
             val buf = ShortArray(Cfg.P)
             val ring = FloatArray(3 * Cfg.P)
             var frames = 0
+            var quiet = false
             while (running) {
+                if (quiet != feedbackQuiet) {
+                    quiet = feedbackQuiet
+                    track.setVolume(if (quiet) 0f else 1f)
+                    ring.fill(0f); frames = 0
+                }
                 var got = 0
                 while (got < Cfg.P && running) {
                     val n = rec.read(buf, got, Cfg.P - got)
@@ -105,6 +112,7 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
                     got += n
                 }
                 if (got < Cfg.P) continue
+                if (quiet || feedbackQuiet) { ring.fill(0f); frames = 0; continue }
                 System.arraycopy(ring, Cfg.P, ring, 0, 2 * Cfg.P)
                 for (i in 0 until Cfg.P) ring[2 * Cfg.P + i] = buf[i] / 32768f
                 if (++frames < 4) continue

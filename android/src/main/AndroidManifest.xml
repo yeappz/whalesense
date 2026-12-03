@@ -1,5 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.whalesense" android:versionCode="36" android:versionName="1.35">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.whalesense" android:versionCode="38" android:versionName="1.37">
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
   <uses-feature android:name="android.hardware.microphone" android:required="true" />
   <uses-feature android:glEsVersion="0x00020000" android:required="true" />
   <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="WhaleSense" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">

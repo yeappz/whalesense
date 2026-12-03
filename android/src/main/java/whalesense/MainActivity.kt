@@ -65,6 +65,7 @@ class MainActivity : Activity() {
 
     private lateinit var motion: Motion
     private lateinit var recorder: Recorder
+    private lateinit var feedback: EchoFeedback
     private val map = VoxelMap()
     private val liveEcho = LiveEcho()
     private val sonar = Sonar { r -> onEchoes(r) }
@@ -94,6 +95,10 @@ class MainActivity : Activity() {
         motion = Motion(this)
         sonar.net = try { EchoNet(this) } catch (t: Throwable) { null }
         recorder = Recorder(File(filesDir, "recordings"))
+        feedback = EchoFeedback(this, { sonar.feedbackQuiet = it }, { toast("Offline voice unavailable. Check system speech settings.") })
+        val prefs = getPreferences(MODE_PRIVATE)
+        feedback.voice = prefs.getBoolean("voice", true)
+        feedback.vibration = prefs.getBoolean("vibration", true)
         buildUi()
         recorder.list().lastOrNull()?.let { openReplay(it); targetIdx = (frames?.size ?: 1) - 1 }
     }
@@ -200,6 +205,17 @@ class MainActivity : Activity() {
             addView(section("Surroundings"))
             addView(mini, lp(-1, dp(200), 0f, 3))
             addView(row(startBtn, clearBtn))
+            addView(section("Feedback"))
+            addView(check("Voice", feedback.voice) {
+                feedback.voice = it
+                getPreferences(MODE_PRIVATE).edit().putBoolean("voice", it).apply()
+                if (liveOn) feedback.start()
+            })
+            addView(check("Vibration", feedback.vibration) {
+                feedback.vibration = it
+                getPreferences(MODE_PRIVATE).edit().putBoolean("vibration", it).apply()
+                if (liveOn) feedback.start()
+            })
             addView(section("Playback"))
             addView(LinearLayout(this@MainActivity).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -244,9 +260,11 @@ class MainActivity : Activity() {
         liveEcho.clear()
         liveOn = true; startBtn.text = "Stop"
         motion.start(); sonar.start()
+        feedback.start()
     }
 
     private fun stopLive() {
+        feedback.stop()
         if (recorder.recording) {
             try { recorder.end() } catch (_: Exception) { toast("Recording backup failed") }
             recBtn.text = "Record"
@@ -272,6 +290,7 @@ class MainActivity : Activity() {
     private fun onEchoes(r: FloatArray) {
         if (!liveOn) return
         liveEcho.update(r, android.os.SystemClock.elapsedRealtime())
+        feedback.offer(r, android.os.SystemClock.elapsedRealtime())
         val p = motion.pose()
         map.add(p, r)
     }
@@ -529,5 +548,10 @@ class MainActivity : Activity() {
         if (liveOn) stopLive()
         gl.onPause()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        feedback.close()
+        super.onDestroy()
     }
 }

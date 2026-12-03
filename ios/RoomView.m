@@ -72,7 +72,7 @@
     SCNNode *phone=[SCNNode nodeWithGeometry:[SCNSphere sphereWithRadius:.06]];
     phone.geometry.firstMaterial.diffuse.contents=UIColor.yellowColor; phone.position=SCNVector3Make(x,.05,z);[_content addChildNode:phone];
     _caption.text=[NSString stringWithFormat:@"%@ · %lu path points · 1 m grid",_listening?@"Recording":@"Saved",(unsigned long)count];
-    _ranges.text=[labels componentsJoinedByString:@"   "];
+    _ranges.text=labels.count ? [@"Echo ~ " stringByAppendingString:[labels componentsJoinedByString:@"   "]] : (_listening ? @"No reliable echo" : @"No saved echo");
     self.accessibilityLabel=[NSString stringWithFormat:@"%@. %@. Relative height; estimated path.",_caption.text,_ranges.text];
 }
 - (void)fit {
