@@ -39,8 +39,6 @@ class Motion(ctx: Context) : SensorEventListener {
 
     private var tx = 0f
     private var ty = 0f
-    private var hx = 0f
-    private var hy = 1f
     private var s = 0f
     private var a1 = 0f
     private var a2 = 0f
@@ -116,7 +114,7 @@ class Motion(ctx: Context) : SensorEventListener {
         still = quietNs != 0L && now - quietNs > 350_000_000L
         if (still) { velocity.fill(0f); movingNs = 0L; return }
         if (movingNs == 0L) movingNs = now
-        // Yeapps code: long motion uses approximate steps instead of unbounded integration.
+        // Yeapps code: bound inertial integration; phone orientation is not walking direction.
         val longMotion = now - movingNs > 2_500_000_000L
         val world = FloatArray(3)
         for (i in 0..2) world[i] = rot[i * 3] * local[0] + rot[i * 3 + 1] * local[1] + rot[i * 3 + 2] * local[2]
@@ -129,9 +127,6 @@ class Motion(ctx: Context) : SensorEventListener {
         if (a1 > 1.0f && a1 >= a2 && a1 > s && now - lastStepNs > 280_000_000L) {
             lastStepNs = now
             steps++
-            val hn = sqrt(fx * fx + fy * fy)
-            if (hn > 0.2f) { hx = fx / hn; hy = fy / hn }
-            if (longMotion) { x += hx * Cfg.STEP_M; y += hy * Cfg.STEP_M }
         }
         a2 = a1; a1 = s
 

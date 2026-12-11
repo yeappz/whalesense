@@ -5,6 +5,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "com/whalesense/ScanSession.h"
 #import "IOSPrimitiveArray.h"
+#import "WSEchoNet022.h"
 
 static NSArray *numbers(IOSDoubleArray *values) {
     NSMutableArray *result = [NSMutableArray arrayWithCapacity:values.length];
@@ -163,6 +164,7 @@ static void saveScan(NSDictionary *scan) {
     tone.frameLength=tone.frameCapacity;
     for (int i=0;i<pulse.length;i++) tone.floatChannelData[0][i]=[pulse shortAtIndex:i]/32768.f;
     [_engine attachNode:_player]; [_engine connect:_player to:_engine.mainMixerNode format:mono];
+    WSEchoNet022 *model = [WSEchoNet022 new];
     NSOperationQueue *work=_work;
     NSString *identifier=_scanID;
     int window=session.window;
@@ -187,7 +189,8 @@ static void saveScan(NSDictionary *scan) {
             if(work.operationCount>12) return;
             [work addOperationWithBlock:^{
                 IOSShortArray *pcm=[IOSShortArray arrayWithShorts:(const jshort *)copy.bytes count:window];
-                [session captureWithShortArray:pcm withLong:stamp];
+                IOSFloatArray *profile = [session analyzeWithShortArray:pcm withLong:stamp];
+                [session captureWithFloatArray:[model infer:profile] withLong:stamp];
                 NSDictionary *map=@{@"id":identifier,@"heading":@(self->_heading),@"x":numbers(session.pathX),@"y":numbers(session.pathY),
                     @"walls":numbers(session.segments),@"ranges":numbers([session rangesWithLong:stamp+360000000]),
                     @"forecast":numbers([session forecastWithLong:stamp+360000000]), @"objects":objectMarkers(session)};

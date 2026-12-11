@@ -9,13 +9,13 @@ import java.nio.ByteOrder
 
 /**
  * Learned echo detector that runs fully on the phone (no network).
- * Loads assets/echonet.onnx: input "env" [1,1,N], output "prob" [1,1,N] with echo probability per range bin.
+ * Loads assets/echonet022.onnx: input "env" [1,1,N], output "prob" [1,1,N] with echo probability per range bin.
  * If the file is missing the app silently keeps the classic detector.
  */
 class EchoNet(ctx: Context) {
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession =
-        env.createSession(ctx.assets.open("echonet.onnx").use { it.readBytes() }, OrtSession.SessionOptions())
+        env.createSession(ctx.assets.open("echonet022.onnx").use { it.readBytes() }, OrtSession.SessionOptions())
 
     fun infer(x: FloatArray): FloatArray? = try {
         val fb = ByteBuffer.allocateDirect(x.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(x); position(0) }

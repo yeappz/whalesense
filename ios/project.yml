@@ -9,6 +9,10 @@ targets:
     platform: iOS
     sources:
       - WhaleSense.m
+      - WSEchoNet022.h
+      - WSEchoNet022.m
+      - path: ../models/echonet022/echonet022.onnx
+        buildPhase: resources
       - RoomView.h
       - RoomView.m
       - generated
@@ -26,8 +30,8 @@ targets:
     settings:
       base:
         SDKROOT: iphoneos
-        CURRENT_PROJECT_VERSION: 36
-        MARKETING_VERSION: "1.35"
+        CURRENT_PROJECT_VERSION: 42
+        MARKETING_VERSION: "1.41"
         PRODUCT_BUNDLE_IDENTIFIER: com.whalesense
         CLANG_ENABLE_OBJC_ARC: YES
         HEADER_SEARCH_PATHS: ['$(inherited)', '$(SRCROOT)/generated', '$(J2OBJC_HOME)/include']

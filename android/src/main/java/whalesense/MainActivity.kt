@@ -93,6 +93,7 @@ class MainActivity : Activity() {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         motion = Motion(this)
+        sonar.diagnostics = EchoDiagnostics(File(noBackupFilesDir, "echo-signals"))
         sonar.net = try { EchoNet(this) } catch (t: Throwable) { null }
         recorder = Recorder(File(filesDir, "recordings"))
         feedback = EchoFeedback(this, { sonar.feedbackQuiet = it }, { toast("Offline voice unavailable. Check system speech settings.") })
@@ -158,7 +159,7 @@ class MainActivity : Activity() {
         badge = tv("IDLE", 12f, Color.WHITE).apply { background = rounded(0xFF555F6B.toInt(), 8); setPadding(dp(10), dp(4), dp(10), dp(4)) }
         status = tv("", 12f, dim)
         near = tv("-", 22f)
-        dl = tv("Left  -", 13f, dim); df = tv("Front  -", 13f, dim); dr = tv("Right  -", 13f, dim); dh = tv("Height  0.0 m", 13f, dim)
+        dl = tv("Uncalibrated", 13f, dim); df = tv("Bearing unverified", 13f, dim); dr = tv("Echo candidates", 13f, dim); dh = tv("Height  0.0 m", 13f, dim)
         cmpTxt = tv("0°  pitch 0°", 13f).apply { gravity = Gravity.CENTER }
 
         val header = LinearLayout(this).apply {
@@ -189,7 +190,7 @@ class MainActivity : Activity() {
             addView(row(btn("Back") { gl.setView(180f, 5f) }, btn("Left") { gl.setView(90f, 5f) }, btn("Right") { gl.setView(-90f, 5f) }))
         }
 
-        val depth = cardBox(tv("Depth", 12f, dim), near, dl, df, dr, dh)
+        val depth = cardBox(tv("Echo estimate", 12f, dim), near, dl, df, dr, dh)
         val orient = cardBox(tv("Orientation", 12f, dim), compass.also { it.minimumHeight = dp(130) }, cmpTxt)
 
         val col = LinearLayout(this).apply {
@@ -486,7 +487,6 @@ class MainActivity : Activity() {
 
         val h = heading(pose)
         val pitch = Math.toDegrees(asin(pose.fz.coerceIn(-1f, 1f).toDouble())).toFloat()
-        val sec = sectors(pts, pose)
         mini.set(pts, trail, pose.x, -pose.y, h)
         compass.set(h)
 
@@ -500,14 +500,13 @@ class MainActivity : Activity() {
             else liveEcho.ranges(android.os.SystemClock.elapsedRealtime())
         val nearest = echoes.filter { it.isFinite() && it in 0.25f..3.1f }.minOrNull()
         mini.setEchoes(echoes)
-        fun f(v: Float) = if (v > 0) "%.1f m".format(v) else "-"
         val statusTxt = "$state   steps ${pose.steps}   ${pts.size / 4} cells" +
             (if (fr != null) "   $openName" else "") + (if (sonar.usingNet) "   echo-net" else "")
         runOnUiThread {
             badge.text = badgeTxt; badge.background = rounded(badgeCol, 8)
             status.text = statusTxt
-            near.text = if (nearest != null) "%.1f m".format(nearest) else "-"
-            dl.text = "Left  ${f(sec[0])}"; df.text = "Front  ${f(sec[1])}"; dr.text = "Right  ${f(sec[2])}"
+            near.text = if (nearest != null) "~ %.1f m".format(nearest) else "-"
+            dl.text = "Uncalibrated"; df.text = "Bearing unverified"; dr.text = "${echoes.size} echo candidates"
             dh.text = "Height  %.1f m".format(pose.z)
             cmpTxt.text = "%d°  pitch %d°".format(h.toInt(), pitch.toInt())
         }

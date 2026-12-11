@@ -1,16 +1,24 @@
+// Yeapps code
 package whalesense
 
+import com.whalesense.EchoNet022
+
 object EchoInput {
-    const val MODEL_LAG = 15
-    // Yeapps code: retain the model input transform and reject invalid capture values.
-    fun normalize(envelope: FloatArray, direct: Float): FloatArray {
-        if (!direct.isFinite() || direct <= 0f) return FloatArray(envelope.size)
-        return FloatArray(envelope.size) {
-            val value = envelope[it]
-            if (!value.isFinite() || value < 0f) 0f
-            else ((kotlin.math.log10(value.toDouble() / direct + 1e-4) + 4.0) / 4.0).toFloat()
+    fun leakageTemplate(chirp: FloatArray): FloatArray {
+        val energy = chirp.fold(0f) { sum, sample -> sum + sample * sample }
+        return FloatArray(EchoNet022.BINS) { bin ->
+            val lag = EchoNet022.FIRST_BIN + bin
+            var correlation = 0f
+            for (i in lag until chirp.size) correlation += chirp[i] * chirp[i - lag]
+            correlation / energy
         }
     }
-    fun modelRange(index: Float): Float =
-        ((Cfg.MIN_K + index + MODEL_LAG) * Cfg.C / Cfg.SR / 2.0).toFloat()
+
+    fun subtractLeakage(correlation: FloatArray, directIndex: Int, leakage: FloatArray): FloatArray {
+        val direct = correlation[directIndex]
+        return FloatArray(EchoNet022.BINS) { bin ->
+            val response = correlation[directIndex + EchoNet022.FIRST_BIN + bin]
+            kotlin.math.abs(response - direct * leakage[bin])
+        }
+    }
 }

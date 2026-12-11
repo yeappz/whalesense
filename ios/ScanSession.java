@@ -16,6 +16,7 @@ public final class ScanSession {
     public ScanSession(int rate, long start) {
         sonar = new EchoSonar(rate, true);
         sonar.mappingCandidates(true);
+        sonar.enableModel();
         trace = new WalkTrace(start);
     }
 
@@ -32,13 +33,25 @@ public final class ScanSession {
         }
     }
 
-    public void capture(short[] samples, long start) {
-        EchoSonar.Estimate echo = sonar.analyze(samples, start);
+    private EchoSonar.Estimate pending;
+
+    public float[] analyze(short[] samples, long start) {
+        pending = sonar.analyze(samples, start);
+        return sonar.modelProfile();
+    }
+
+    public void capture(float[] probabilities, long start) {
+        EchoSonar.Estimate echo = pending;
+        pending = null;
+        if (echo == null) return;
+        double[] learned = EchoNet022.ranges(probabilities);
+        double[] candidates = learned == null ? echo.mappingRanges : learned;
+        double range = learned == null ? echo.rangeMetres : Double.NaN;
         long end = start + 360000000L;
-        stationary.offer(echo.rangeMetres, echo.mappingRanges, end);
+        stationary.offer(range, candidates, end);
         if (echo.measuredNanos > 0) {
-            if (Double.isFinite(echo.rangeMetres)) trace.echo(echo.rangeMetres, echo.measuredNanos, end);
-            else trace.mappingEcho(echo.mappingRanges, echo.measuredNanos, end);
+            if (Double.isFinite(range)) trace.echo(range, echo.measuredNanos, end);
+            else trace.mappingEcho(candidates, echo.measuredNanos, end);
         }
         settle(end);
     }

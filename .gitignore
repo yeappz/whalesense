@@ -37,3 +37,6 @@ test-history/
 .DS_Store
 __pycache__/
 /models/echonet022/echonet022.onnx
+ios/Pods/
+ios/*.xcworkspace/
+/android/src/main/assets/echonet.onnx
