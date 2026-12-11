@@ -1,6 +1,6 @@
 # WhaleSense EchoNet 0.22
 
-Experimental active-sonar echo candidate for WhaleSense.
+Experimental active-sonar echo candidate for WhaleSense. Download the ONNX weights from [Hugging Face](https://huggingface.co/yeapps/WhaleSense-EchoNet/tree/main/echonet022).
 
 The model accepts float32 `env` of shape [1, 1, 781] and outputs per-bin `prob` at the same shape. Inputs require leakage-template subtraction before normalization. See contract.json for the preprocessing formula and threshold.
 
