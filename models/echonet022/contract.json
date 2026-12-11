@@ -1,0 +1,19 @@
+{
+  "input": "env",
+  "input_shape": [
+    1,
+    1,
+    781
+  ],
+  "output": "prob",
+  "output_shape": [
+    1,
+    1,
+    781
+  ],
+  "normalization": "(log10(|response - leakage_template| / direct + 1e-4) + 4) / 4, bins 60..840 after direct path",
+  "decision_threshold": 0.5,
+  "logit_offset_folded_in": 0.0,
+  "validated_on": "simulation only unless measured != NOT_PROVIDED",
+  "deployment_authorized": false
+}
