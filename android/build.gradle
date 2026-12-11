@@ -9,21 +9,40 @@ android {
         applicationId 'com.whalesense'
         minSdk 27
         targetSdk 37
-        versionCode 38
-        versionName '1.37'
+        versionCode 42
+        versionName '1.41'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
     sourceSets {
         main {
             manifest.srcFile 'src/main/AndroidManifest.xml'
-            java.srcDirs = ['src/main/java']
+            java.srcDirs = ['src/main/java', layout.buildDirectory.dir('generated/echonet/java')]
             res.srcDirs = ['../res']
-            assets.srcDirs = ['src/main/assets']
+            assets.srcDirs = [layout.buildDirectory.dir('generated/echonet/assets')]
         }
     }
+    packaging { jniLibs { excludes += ['lib/x86/**', 'lib/x86_64/**'] } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
 dependencies { implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0' }
+
+def echoNetModel = rootProject.file('../models/echonet022/echonet022.onnx')
+def echoNetCore = rootProject.file('../src/com/whalesense/EchoNet022.java')
+def generatedEchoNet = layout.buildDirectory.dir('generated/echonet')
+tasks.register('stageEchoNet022') {
+    inputs.files(echoNetModel, echoNetCore)
+    outputs.dir(generatedEchoNet)
+    doLast {
+        def expected = '14720169c32a8a0814112220742aa11ad4b0c5be2736d7a8eb8ba13693255fca'
+        if (!echoNetModel.isFile()) throw new GradleException('Download EchoNet 0.22 to models/echonet022/echonet022.onnx.')
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(echoNetModel.bytes).encodeHex().toString()
+        if (digest != expected) throw new GradleException('EchoNet 0.22 checksum mismatch.')
+        def generated = generatedEchoNet.get().asFile
+        project.copy { from echoNetModel; into new File(generated, 'assets') }
+        project.copy { from echoNetCore; into new File(generated, 'java/com/whalesense') }
+    }
+}
+tasks.named('preBuild') { dependsOn 'stageEchoNet022' }

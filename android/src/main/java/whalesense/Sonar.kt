@@ -1,5 +1,6 @@
 package whalesense
 
+import com.whalesense.EchoNet022
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -24,7 +25,6 @@ object Cfg {
     const val CELL = 0.2f           // map cell size in metres
     const val OBS_GAP_M = 0.08f     // min movement between counted observations
     const val VOTE_MIN = 7          // votes needed to show a cell
-    const val CONE_COS = 0.5f       // listen cone half-angle (60 degrees) around phone top edge
 }
 
 class Sonar(private val onFrame: (FloatArray) -> Unit) {
@@ -38,6 +38,9 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
     @Volatile private var running = false
     @Volatile var net: EchoNet? = null
     @Volatile var feedbackQuiet = false
+    var diagnostics: EchoDiagnostics? = null
+    private val directPath = DirectPathTracker(Cfg.P)
+    private val rangeTracker = EchoRangeTracker()
     val usingNet: Boolean get() = net != null
     private var thread: Thread? = null
 
@@ -57,6 +60,7 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
         var track: AudioTrack? = null
         var rec: AudioRecord? = null
         try {
+            directPath.reset(); rangeTracker.reset(); diagnostics?.start()
             val pcm = ShortArray(Cfg.P)
             for (i in chirp.indices) pcm[i] = (chirp[i] * 0.7f * 32767f).toInt().toShort()
             track = AudioTrack.Builder()
@@ -103,7 +107,7 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
                 if (quiet != feedbackQuiet) {
                     quiet = feedbackQuiet
                     track.setVolume(if (quiet) 0f else 1f)
-                    ring.fill(0f); frames = 0
+                    ring.fill(0f); frames = 0; directPath.reset(); rangeTracker.reset()
                 }
                 var got = 0
                 while (got < Cfg.P && running) {
@@ -121,6 +125,7 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
         } catch (e: Exception) {
             running = false
         } finally {
+            diagnostics?.close()
             try { track?.stop() } catch (_: Exception) {}
             track?.release()
             try { rec?.stop() } catch (_: Exception) {}
@@ -129,27 +134,8 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
     }
 
     private val corr = FloatArray(3 * Cfg.P)
-
-    /** Peaks of the learned echo heat map: threshold 0.5 (calibrated inside the model), 12-bin suppression, max 4. */
-    private fun decode(prob: FloatArray): FloatArray {
-        val cand = ArrayList<Int>()
-        for (i in 1 until prob.size - 1) {
-            if (prob[i] > 0.5f && prob[i] >= prob[i - 1] && prob[i] > prob[i + 1]) cand.add(i)
-        }
-        cand.sortByDescending { prob[it] }
-        val picked = ArrayList<Int>()
-        for (i in cand) {
-            if (picked.size >= 4) break
-            if (picked.all { abs(it - i) >= 12 }) picked.add(i)
-        }
-        return FloatArray(picked.size) { idx ->
-            val i = picked[idx]
-            val a = prob[i - 1]; val b = prob[i]; val c = prob[i + 1]
-            val den = a - 2 * b + c
-            val d = if (abs(den) > 1e-9f) 0.5f * (a - c) / den else 0f
-            EchoInput.modelRange(i + d)
-        }
-    }
+    private val signedCorr = FloatArray(3 * Cfg.P)
+    private val leakage = EchoInput.leakageTemplate(chirp)
 
     private fun process(ring: FloatArray): FloatArray {
         val lo = Cfg.P
@@ -157,20 +143,31 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
         for (i in lo until hi) {
             var s = 0f
             for (j in 0 until Cfg.CH) s += ring[i + j] * chirp[j]
+            signedCorr[i] = s
             corr[i] = abs(s)
         }
-        var p = lo
-        var pm = 0f
-        for (i in lo until 2 * Cfg.P) if (corr[i] > pm) { pm = corr[i]; p = i }
-        if (pm < 1e-3f) return FloatArray(0)
+        val p = directPath.select(corr, lo)
+        if (p < 0) {
+            rangeTracker.update(FloatArray(0), android.os.SystemClock.elapsedRealtime())
+            diagnostics?.record(corr.copyOfRange(lo, 2*Cfg.P), -1, 0f, FloatArray(0), null, FloatArray(0))
+            return FloatArray(0)
+        }
+        val pm = corr[p]
 
         val n = Cfg.MAX_K - Cfg.MIN_K + 1
         val e = FloatArray(n) { corr[p + Cfg.MIN_K + it] }
 
         val nn = net
         if (nn != null) {
-            val prob = nn.infer(EchoInput.normalize(e, pm))
-            if (prob != null && prob.size == n) return decode(prob)
+            val residual = EchoInput.subtractLeakage(signedCorr, p, leakage)
+            val prob = nn.infer(FloatArray(n) { EchoNet022.normalize(residual[it].toDouble(), pm.toDouble()) })
+            if (prob != null && prob.size == n) {
+                val bins = EchoPeaks.bins(prob, residual)
+                val raw = FloatArray(bins.size) { ((Cfg.MIN_K + bins[it]) * Cfg.C / (2 * Cfg.SR)).toFloat() }
+                val result = rangeTracker.update(raw, android.os.SystemClock.elapsedRealtime())
+                diagnostics?.record(corr.copyOfRange(lo, 2*Cfg.P), p-lo, pm, e, prob, result, raw)
+                return result
+            }
         }
         val sorted = e.sortedArray()
         val med = sorted[n / 2]
@@ -188,12 +185,15 @@ class Sonar(private val onFrame: (FloatArray) -> Unit) {
             if (picked.size >= 4) break
             if (picked.all { abs(it - i) >= 12 }) picked.add(i)
         }
-        return FloatArray(picked.size) { idx ->
+        val result = FloatArray(picked.size) { idx ->
             val i = picked[idx]
             val a = e[i - 1]; val b = e[i]; val c = e[i + 1]
             val den = a - 2 * b + c
             val d = if (abs(den) > 1e-9f) 0.5f * (a - c) / den else 0f
             (((Cfg.MIN_K + i + d) * Cfg.C / Cfg.SR) / 2.0).toFloat() + 0.05f
         }
+        val tracked = rangeTracker.update(result, android.os.SystemClock.elapsedRealtime())
+        diagnostics?.record(corr.copyOfRange(lo, 2*Cfg.P), p-lo, pm, e, null, tracked, result)
+        return tracked
     }
 }

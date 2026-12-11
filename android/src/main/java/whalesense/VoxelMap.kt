@@ -50,7 +50,7 @@ class VoxelMap {
                     val dx = ox + (i + 0.5f) * c - p.x
                     val d = sqrt(dx * dx + dy * dy + dz * dz)
                     if (abs(d - r) > tol || d < 1e-3f) continue
-                    if ((dx * p.fx + dy * p.fy + dz * p.fz) / d < Cfg.CONE_COS) continue
+                    // Yeapps code: a mono return constrains range, not the phone's facing direction.
                     val idx = (k * ny + j) * nx + i
                     if (v[idx] < 255) v[idx]++
                 }

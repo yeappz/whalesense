@@ -140,7 +140,15 @@ final class EchoSonar {
         pendingTime = Double.NaN;
     }
 
+    private boolean modelEnabled;
+    private float[] modelProfile;
+
+    void enableModel() { modelEnabled = sampleRate == EchoNet022.RATE; }
+
+    float[] modelProfile() { return modelProfile; }
+
     synchronized Estimate analyze(short[] pcm, long captureStartNanos) {
+        modelProfile = null;
         if (pcm.length < captureSamples()) {
             reset();
             return unavailable(false, Double.NaN, 0);
@@ -158,6 +166,13 @@ final class EchoSonar {
         if (pairSpacing != 0) return analyzePair(direct, directPower, captureStartNanos);
         subtractChirp(direct, directFraction);
         subtractNearField(direct, directPower);
+        if (modelEnabled) {
+            modelProfile = new float[EchoNet022.BINS];
+            double scale = Math.sqrt(directPower);
+            for (int i = 0; i < modelProfile.length; i++) {
+                modelProfile[i] = EchoNet022.normalize(Math.sqrt(power(direct + EchoNet022.FIRST_BIN + i)), scale);
+            }
+        }
         if (mappingEnabled) blankDirectWindow(direct);
         correlate();
         double noisePower = estimateNoise(direct);
