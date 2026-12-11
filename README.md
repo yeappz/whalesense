@@ -22,13 +22,17 @@ Android 1.37 adds offline spoken echo estimates and optional vibration. Alerts r
 
 Android source compilation and alert-policy checks pass. Voice and vibration output were confirmed on a physical Android device in the preceding build. That confirmation does not validate range accuracy or safe navigation. iOS now labels echo estimates and missing returns explicitly; spoken iOS and wearable feedback remain unimplemented. The iOS build requires Xcode validation.
 
-## Latest app screenshots and video
+## EchoNet 0.22
 
-[![Watch the five-minute WhaleSense tour](docs/previews/latest/tour-cover.png)](https://github.com/yeappz/whalesense/raw/refs/heads/main/docs/previews/latest/whalesense-male-walkthrough.mp4)
+![WhaleSense logo](docs/previews/echonet022/WhaleSense-logo.png)
 
-**[Play or download the five-minute tour](https://github.com/yeappz/whalesense/raw/refs/heads/main/docs/previews/latest/whalesense-male-walkthrough.mp4)** — YEAPPS opening and logo, male US English synthesized narration, short synchronized on-screen captions, original animated illustrations on an orange, blue and black background. It explains the original idea, current features, limitations, and planned improvements. [Download subtitles](docs/previews/latest/whalesense-walkthrough.en-US.srt).
+[![Watch the EchoNet 0.22 video](docs/previews/echonet022/EchoNet-022-Whats-Improved.png)](https://raw.githubusercontent.com/yeappz/whalesense/main/docs/previews/echonet022/WhaleSense-EchoNet022-Original-Updated.mp4)
 
-The latest captured screen is Idle and shows 78 steps and 1,698 echo cells. Its displayed Left 16.7 m is unverified. The tour does not demonstrate verified objects, safe navigation, or a reconstructed room. No new scan was run for this video.
+[Play the EchoNet 0.22 video](https://raw.githubusercontent.com/yeappz/whalesense/main/docs/previews/echonet022/WhaleSense-EchoNet022-Original-Updated.mp4)
+
+On the nominal simulation, readings within 10 cm rose from **92.60% to 99.39%** compared with the simple threshold baseline. Observed false returns fell from **6.39% to 0%**. The hard simulation reached **99.34% within 10 cm**. Real-phone accuracy remains unverified. [Evaluation report](models/echonet022/evaluation.json) | [Hugging Face model](https://huggingface.co/yeapps/WhaleSense-EchoNet)
+
+## Latest app screenshots
 
 | Latest displayed path | Earlier recording view |
 | --- | --- |
@@ -36,7 +40,7 @@ The latest captured screen is Idle and shows 78 steps and 1,698 echo cells. Its 
 
 [Alternate map view](docs/previews/latest/map-view.png)
 
-These are captures of the Android prototype, not runtime validation of every supported platform. The walkthrough illustrates product behavior and future uses; it does not represent five minutes of new scanning. System status details were cropped. No microphone audio, raw scans, signing material, or test files are included in this media update.
+These are captures of the Android prototype, not runtime validation of every supported platform. System status details were cropped. No microphone audio, raw scans, signing material, or test files are included in this media update.
 
 ## Earlier previews
 
