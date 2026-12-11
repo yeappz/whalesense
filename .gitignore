@@ -36,3 +36,4 @@ measured-walk/
 test-history/
 .DS_Store
 __pycache__/
+/models/echonet022/echonet022.onnx
