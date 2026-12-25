@@ -1,5 +1,5 @@
-# Yeapps code
-platform :ios, '16.0'
+# Yeapps Code
+platform :ios, '17.0'
 project 'WhaleSense.xcodeproj'
 target 'WhaleSense' do
   pod 'onnxruntime-objc', '1.22.0'

@@ -1,48 +1,57 @@
-// Yeapps code
-plugins { id 'com.android.application' version '9.4.1' }
+// Yeapps Code
+plugins {
+    id 'com.android.application' version '9.4.1'
+}
 
 android {
-    namespace 'com.whalesense'
-    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    namespace 'com.whalesense.app'
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     buildToolsVersion '37.0.0'
     defaultConfig {
-        applicationId 'com.whalesense'
-        minSdk 27
+        applicationId 'com.whalesense.app'
+        minSdk 26
         targetSdk 37
-        versionCode 42
-        versionName '1.41'
-        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        versionCode 11
+        versionName '1.10'
     }
     sourceSets {
         main {
-            manifest.srcFile 'src/main/AndroidManifest.xml'
-            java.srcDirs = ['src/main/java', layout.buildDirectory.dir('generated/echonet/java')]
-            res.srcDirs = ['../res']
-            assets.srcDirs = [layout.buildDirectory.dir('generated/echonet/assets')]
+            manifest.srcFile 'app/AndroidManifest.xml'
+            java.srcDirs = []
+            kotlin.srcDirs = ['app/src']
+            res.srcDirs = ['app/res']
         }
     }
-    packaging { jniLibs { excludes += ['lib/x86/**', 'lib/x86_64/**'] } }
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
 }
-dependencies { implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0' }
 
-def echoNetModel = rootProject.file('../models/echonet022/echonet022.onnx')
-def echoNetCore = rootProject.file('../src/com/whalesense/EchoNet022.java')
-def generatedEchoNet = layout.buildDirectory.dir('generated/echonet')
-tasks.register('stageEchoNet022') {
-    inputs.files(echoNetModel, echoNetCore)
-    outputs.dir(generatedEchoNet)
+// Yeapps Code. Stage exactly one local model under the ignored build directory.
+dependencies {
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
+}
+def modelName = 'EchoNet-WS98.onnx'
+def modelHash = '8e5535e871683c4d8d8d1c5768d045f8eaaed9b28ecbc303783f86285a4fa353'
+def modelDir = providers.environmentVariable('WHALESENSE_MODEL_DIR')
+def generatedAssets = layout.buildDirectory.dir('generated/whalesense/assets')
+def privateModel = tasks.register('prepareEchoNet') {
+    outputs.dir(generatedAssets)
+    outputs.upToDateWhen { false }
+    outputs.doNotCacheIf('Private model') { true }
     doLast {
-        def expected = '14720169c32a8a0814112220742aa11ad4b0c5be2736d7a8eb8ba13693255fca'
-        if (!echoNetModel.isFile()) throw new GradleException('Download EchoNet 0.22 to models/echonet022/echonet022.onnx.')
-        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(echoNetModel.bytes).encodeHex().toString()
-        if (digest != expected) throw new GradleException('EchoNet 0.22 checksum mismatch.')
-        def generated = generatedEchoNet.get().asFile
-        project.copy { from echoNetModel; into new File(generated, 'assets') }
-        project.copy { from echoNetCore; into new File(generated, 'java/com/whalesense') }
+        if (!modelDir.isPresent()) throw new GradleException('Set WHALESENSE_MODEL_DIR to your private model folder.')
+        def source = new File(modelDir.get(), modelName).canonicalFile
+        if (!source.isFile() || source.length() != 36803L)
+            throw new GradleException('Missing or invalid EchoNet WS98 model.')
+        if (source.toPath().startsWith(rootDir.parentFile.canonicalFile.toPath()))
+            throw new GradleException('Keep the model outside the source tree.')
+        byte[] data = source.bytes
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(data).encodeHex().toString()
+        if (hash != modelHash) throw new GradleException('Wrong EchoNet model. Build stopped.')
+        def target = generatedAssets.get().asFile
+        target.mkdirs()
+        new File(target, modelName).bytes = data
     }
 }
-tasks.named('preBuild') { dependsOn 'stageEchoNet022' }
+android.sourceSets.main.assets.srcDir(generatedAssets.get().asFile)
+tasks.named('preBuild').configure { dependsOn(privateModel) }

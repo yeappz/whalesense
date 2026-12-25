@@ -1,66 +1,36 @@
-# WhaleSense
+# WhaleSense 1.10
 
-Offline acoustic ranging with a 3D echo view and estimated walking trail.
+Offline acoustic ranging for Android 17 and iPhone. EchoNet WS98 uses a local calibration profile to check echo candidates before the scanner reports a distance.
 
-## Hugging Face model preview
+[Android build](android/) · [iPhone build](ios/) · [EchoNet interface](https://huggingface.co/yeapps/WhaleSense-EchoNet)
 
-[WhaleSense-EchoNet on Hugging Face](https://huggingface.co/yeapps/WhaleSense-EchoNet)
+## Scan
 
-Download [EchoNet 0.22](https://huggingface.co/yeapps/WhaleSense-EchoNet/tree/main/echonet022) and place it at `models/echonet022/echonet022.onnx` before building either app. Both builds check its SHA-256 and bundle the weights for offline inference.
+1. Use a familiar spot and low media volume. Short sweeps may be audible. Keep the microphone and speaker clear.
+2. Tap **Start** and grant microphone access. Hold still during each sweep and turn between readings when prompted. The automatic profile uses eight different views.
+3. A ring indicates an estimated distance with unknown direction. Two supported estimates within 15 cm at a similar heading produce a repeated reading.
+4. Tap **Stop**. Open **Analytics & History** for local readings, or **System Status** to check EchoNet.
 
-## Current sources
+An unclear echo can still mean an obstacle is present. Treat this preview as an experiment. Do not rely on it to decide where to walk.
 
-Android 1.41 source uses the Kotlin implementation in `android/src/main`, with EchoNet 0.22, a relative 1 m grid, heading marker, and Start/Stop recording. Stop flushes the recording and creates a second app-private copy. The latest saved recording reopens on launch. Long trails retain their starting point when display samples are reduced. Echo cells are hypotheses, not verified objects or a navigation guarantee.
+## How the scanner works
 
-iOS source uses the existing native audio and shared Java acoustic core, with a SceneKit view, camera controls, complete stored paths, per-walk snapshots and automatic checkpoints. At 48 kHz the app runs EchoNet 0.22 on its serial processing queue. The classic detector handles 44.1 kHz and model errors. The Java core checks pass; the Objective-C/SceneKit app requires compilation and runtime validation in Xcode on macOS.
+The speaker emits 4 ms chirps at 12–16, 16–20 and 18–21 kHz. The microphone records at 48 kHz. A complex matched filter aligns each response to its direct arrival. Calibration captures the device's persistent response and noise.
 
-No camera, GPS or cloud processing is used. The reference grid is not a measured floor. Step distance and heading remain estimates.
+The physical detector proposes an echo lag. WS98 examines the normalized amplitude and the magnitude left after subtracting the complex reference. It runs once per band for the full measurement and each of four time blocks. The model receives 15 tensors of shape [1, 2, 781]. Support must reach 0.5 in two bands in the aggregate and at least three time blocks. EchoNet can withhold a reading. It cannot override a calibration veto or invent a distance.
 
-### Spoken echo feedback
+Time of flight sets the distance at an assumed 343 m/s. The nominal search interval is 0.5–3 m. The Android manual, mapping and deep range tools use the same model gate. Single-band movement warnings and calibration diagnostics are separate signal-processing tools.
 
-Android includes offline spoken echo estimates and optional vibration. Alerts require repeated consistent live ranges and are rate-limited. Valid alerts say “Echo distance approximately … meters.” Missing returns say “No reliable echo.” Brief dropouts do not erase recent consistent evidence. They do not label a safe route or infer left/right from mono audio. Sonar output is muted during feedback and its capture samples are discarded before normal sensing resumes. Voice and Vibration controls are independent. A local US English system voice is required; a network-only voice is rejected.
+## Private build input
 
-Voice and vibration output were confirmed on an earlier Android build. That confirmation does not validate range accuracy or safe navigation. iOS now labels echo estimates and missing returns explicitly; spoken iOS and wearable feedback remain unimplemented. The iOS build requires Xcode validation.
+Both targets require the same privately supplied `EchoNet-WS98.onnx` file. Set `WHALESENSE_MODEL_DIR` to a folder outside this checkout. The build validates a pinned SHA-256 digest. Missing or incorrect parameters stop the build. If the runtime cannot load or evaluate the model, scanning stops with an error.
 
-## EchoNet 0.22
+ONNX Runtime 1.22.0 runs locally on the CPU. Dependency installation may require internet access on the build machine. Scanning requires no model download, camera, GPS or cloud account.
 
-![WhaleSense logo](docs/previews/echonet022/WhaleSense-logo.png)
+Only source and the interface documentation are published. Built apps contain recoverable model parameters. Keep installers, archives and device data private. Android manual test recordings stay in private app storage. The iPhone preview stores its calibration and recent summaries locally and keeps microphone samples in memory.
 
-[![Watch the EchoNet 0.22 video](docs/previews/echonet022/EchoNet-022-Whats-Improved.png)](https://raw.githubusercontent.com/yeappz/whalesense/main/docs/previews/echonet022/WhaleSense-EchoNet022-Original-Updated.mp4)
+## Validation
 
-[Play the EchoNet 0.22 video](https://raw.githubusercontent.com/yeappz/whalesense/main/docs/previews/echonet022/WhaleSense-EchoNet022-Original-Updated.mp4)
+The bundled checks use generated signals and require no private walks or handset recordings. The WS98 candidate was trained on simulated examples. These tests cannot establish physical ranging accuracy or safe passage.
 
-On the nominal simulation, readings within 10 cm rose from **92.60% to 99.39%** compared with the simple threshold baseline. Observed false returns fell from **6.39% to 0%**. The hard simulation reached **99.34% within 10 cm**. Real-phone accuracy remains unverified. [Evaluation report](models/echonet022/evaluation.json) | [Hugging Face model](https://huggingface.co/yeapps/WhaleSense-EchoNet)
-
-## Earlier previews
-
-The 21-second detector demo shows a 1.50 × 0.90 m furniture footprint at 0:08 and a 0.90 m doorway at 0:17. [Watch the simulated detections](docs/previews/acoustic-objects.mp4)
-
-Illustrated interface previews using synthetic measurements. The Android view shows stationary echo ranges. The iOS view shows a walking path and a wall segment.
-
-| Android 17 | iOS |
-| --- | --- |
-| <img src="docs/previews/android-17.png" width="270" alt="Android sonar map with two range rings and a Stop button"> | <img src="docs/previews/ios.png" width="270" alt="iOS sonar map with a walking path, wall segment, echo rings, and a Stop button"> |
-
-## Android
-
-Open the android directory in Android Studio with SDK platform 37.2 and build tools 37.0.0 installed, or run Gradle 9.8.2 from that directory with JDK 21. The application targets API 37 and supports API 27 onward.
-
-    gradle assembleDebug
-    gradle bundleRelease
-
-The minimum Android API level is 27. Sign release builds with your own signing credentials outside the repository.
-
-## iOS
-
-On macOS, install Xcode, XcodeGen, CocoaPods, and J2ObjC. Set J2OBJC_HOME to the extracted distribution and run:
-
-    bash ios/Build.sh
-
-The script builds an unsigned device application. For distribution, select your own team and bundle identifier in Xcode.
-
-## Data
-
-Android keeps bounded diagnostic correlation profiles in app-private storage. They are excluded from device backup and are never uploaded by the app. Both platforms use approximations of speaker-to-microphone leakage for this integration. Physical range accuracy requires validation on each device.
-
-Room scans are retained locally by the app. The repository contains source code, synthetic unit checks, and dependency notices.
+[License](LICENSE)

@@ -1,0 +1,15 @@
+<resources>
+    <color name="sea_bg">#F5F8FD</color>
+    <style name="Sea" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#5147CF</item>
+        <item name="android:windowBackground">@color/sea_bg</item>
+        <item name="android:statusBarColor">#F5F8FD</item>
+        <item name="android:navigationBarColor">#F5F8FD</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="DrawerSlide">
+        <item name="android:windowEnterAnimation">@anim/enter_left</item>
+        <item name="android:windowExitAnimation">@anim/exit_left</item>
+    </style>
+</resources>
